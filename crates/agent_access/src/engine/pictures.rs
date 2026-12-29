@@ -1,6 +1,6 @@
 //! Разрешённые исходники вставок и их ревизии для проверки повторных запросов.
 
-use ro_commands::Edit;
+use ro_commands::{Edit, check_symbols};
 use ro_documents::{read_picture, read_recording};
 use ro_storage::{Fingerprint, read};
 
@@ -23,6 +23,7 @@ impl Engine {
         scope: Scope,
         call: &Call<'_>,
     ) -> Result<Loaded, Failure> {
+        check_symbols(edits)?;
         let mut edits = edits.to_vec();
         let mut revisions = Vec::new();
         for (index, edit) in edits.iter_mut().enumerate() {

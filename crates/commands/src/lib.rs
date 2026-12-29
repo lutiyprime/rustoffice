@@ -33,6 +33,7 @@ mod source;
 mod spelling;
 mod styling;
 mod surface;
+mod symbols;
 mod table;
 mod validation;
 
@@ -70,5 +71,6 @@ pub use source::{CitationNote, CitationStyle, SourceFields, SourceType};
 pub use spelling::{Hints, Misspelling, misspellings};
 pub use styling::{StyleSettings, StyleTarget};
 pub use surface::{items, overview, read, search_text};
+pub use symbols::check_symbols;
 pub use table::{TableSettings, Total};
 pub use validation::{Allow, Compare, OnError, ValidationEdit};
