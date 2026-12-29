@@ -123,25 +123,27 @@ fn format_info(
 ) -> FormatInfo {
     let address = match kind {
         DocumentKind::Writer => Phrase::new(
-            "абзац p5 или абзацы p5:p9",
-            "paragraph p5 or paragraphs p5:p9",
+            "p5 (абзац) или p5:p9 (абзацы)",
+            "p5 (paragraph) or p5:p9 (paragraphs)",
         ),
         DocumentKind::Sheets => Phrase::new(
             "Лист!A1:C3, имя листа или имя диапазона",
             "Sheet!A1:C3, a sheet name or a defined name",
         ),
         DocumentKind::Slides => Phrase::new(
-            "слайд s256 или #2 по порядку, фигура s256/o3, заголовок s256/title",
-            "slide s256 or #2 by position, shape s256/o3, title s256/title",
+            "s256 (слайд) или #2 (по порядку), s256/o3 (фигура), s256/title (заголовок)",
+            "s256 (slide) or #2 (by position), s256/o3 (shape), s256/title (title)",
         ),
         DocumentKind::Markdown => Phrase::new(
-            "строки 10:20, заголовок h2, задача t1",
-            "lines 10:20, heading h2, task t1",
+            "10:20 (строки), h2 (заголовок), t1 (задача)",
+            "10:20 (lines), h2 (heading), t1 (task)",
         ),
-        DocumentKind::Latex => Phrase::new("строки 10:20, раздел h2", "lines 10:20, section h2"),
+        DocumentKind::Latex => {
+            Phrase::new("10:20 (строки), h2 (раздел)", "10:20 (lines), h2 (section)")
+        }
         DocumentKind::Pdf => Phrase::new(
-            "страницы 1:3, строка страницы 2/5, распознанное слово 2/w1, пометка a1",
-            "pages 1:3, line of a page 2/5, recognized word 2/w1, annotation a1",
+            "1:3 (страницы), 2/5 (строка страницы), 2/w1 (распознанное слово), a1 (пометка)",
+            "1:3 (pages), 2/5 (line of a page), 2/w1 (recognized word), a1 (annotation)",
         ),
     };
     let operations = operations_for(kind);

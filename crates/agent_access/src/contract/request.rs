@@ -34,7 +34,7 @@ record! {
     #[serde(deny_unknown_fields)]
     pub struct ReadRequest {
         path: String = "путь к документу", "path to the document";
-        at: Option<String> = "адрес: p5:p9, Лист!A1:C3, s256 или #2, строки 10:20, страница 3, код vba:Module1. По умолчанию весь документ", "address: p5:p9, Sheet!A1:C3, s256 or #2, lines 10:20, page 3, code vba:Module1. The whole document by default";
+        at: Option<String> = "адрес: p5:p9, Лист!A1:C3, s256 или #2, 10:20 (строки), 3 (страница), vba:Module1. По умолчанию весь документ", "address: p5:p9, Sheet!A1:C3, s256 or #2, 10:20 (lines), 3 (page), vba:Module1. The whole document by default";
         fields: Option<Vec<String>> = "нужные поля элементов, at возвращается всегда", "item fields to return, at is always included";
         revision: Option<String> = "ожидаемая ревизия", "expected revision";
         cursor: Option<String> = "next_cursor прошлого ответа", "next_cursor of the last response";

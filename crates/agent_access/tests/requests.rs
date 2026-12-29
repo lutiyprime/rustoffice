@@ -176,3 +176,102 @@ fn thousands_of_replacements_are_counted_and_fast() {
     let text = std::fs::read_to_string(&output).unwrap();
     assert_eq!(text, "два, два\r\n".repeat(20_000));
 }
+
+/// Адреса из описания: слова с цифрой вне пояснений в скобках.
+fn examples(text: &str) -> Vec<String> {
+    let (_, text) = text.split_once(": ").unwrap_or(("", text));
+    let words = text.split([' ', ',', '(', ')']);
+    let words = words.map(|word| word.trim_end_matches('.'));
+    let is_example = |word: &&str| word.chars().any(|sign| sign.is_ascii_digit());
+    words.filter(is_example).map(str::to_owned).collect()
+}
+
+/// По одному документу каждого вида, в котором есть все, что названо в примерах.
+fn addressed(kit: &Kit) -> Vec<(&'static str, String)> {
+    let make = |kind: &'static str, file: &str, edits: Value| {
+        let output = kit.path(&format!("out/{file}"));
+        let request = json!({"new": kind, "edits": edits, "output": output});
+        kit.run("apply", request).unwrap();
+        (kind, output)
+    };
+    let lines = |count: usize| vec!["текст"; count].join("\n");
+    let sheets = Language::ALL.map(|language| {
+        let name = language.pick("Лист", "Sheet");
+        let edits = json!([
+            {"op": "add_sheet", "name": name},
+            {"op": "set_cells", "at": format!("{name}!A1"), "values": [[1, 2, 3]]},
+        ]);
+        make("sheets", &format!("{name}.xlsx"), edits)
+    });
+    let slide = json!({"op": "add_slide", "after": "#1", "title": "текст"});
+    let figure = json!({"op": "add_shape", "at": "#1", "shape": "rect", "rect": [72, 400, 200, 60],
+        "text": "текст"});
+    let shape = json!({"op": "set_text", "at": "#1/title", "text": "текст"});
+    let code = json!({"op": "set_macro", "module": "Module1", "code": "Sub Hello()\nEnd Sub"});
+    let page = kit.path("out/pages.pdf");
+    std::fs::write(&page, ro_fixtures::pdf_pages(3)).unwrap();
+    let known = kit.run("inspect", json!({"path": page})).unwrap();
+    let marked = kit.path("out/marked.pdf");
+    let edits = json!([
+        {"op": "add_text_layer", "page": 2, "rect": [10, 790, 100, 20],
+            "words": [{"text": "слово", "rect": [12, 792, 40, 10], "confidence": 90, "line": 0}]},
+        {"op": "annotate", "page": 1, "shape": "highlight", "rect": [72, 100, 200, 14], "text": "текст"},
+    ]);
+    let request = json!({"path": page, "revision": known["revision"], "edits": edits,
+        "output": marked});
+    kit.run("apply", request).unwrap();
+    let text = format!("# раз\n\n## два\n\n- [ ] задача\n\n{}", lines(20));
+    let latex = format!(
+        "\\documentclass{{article}}\n\\begin{{document}}\n\\section{{a}}\n\\section{{b}}\n{}\n\\end{{document}}\n",
+        lines(20)
+    );
+    std::fs::write(kit.folder.join("out/a.md"), text).unwrap();
+    std::fs::write(kit.folder.join("out/a.tex"), latex).unwrap();
+    let mut output = vec![
+        make(
+            "writer",
+            "a.docx",
+            json!([{"op": "insert_after", "at": "p1", "text": lines(12)}]),
+        ),
+        make("slides", "a.pptx", json!([slide, shape, figure])),
+        make("sheets", "a.xlsm", json!([code])),
+        ("markdown", kit.path("out/a.md")),
+        ("latex", kit.path("out/a.tex")),
+        ("pdf", marked),
+    ];
+    output.extend(sheets);
+    output
+}
+
+#[test]
+fn every_address_example_works() {
+    let kit = Kit::new("examples");
+    let files = addressed(&kit);
+    let reads = |kind: Option<&str>, at: &str| {
+        let files = files
+            .iter()
+            .filter(|(own, _)| kind.is_none_or(|kind| kind == *own));
+        let mut results = files.map(|(_, path)| kit.run("read", json!({"path": path, "at": at})));
+        results.any(|result| {
+            result.is_ok_and(|answer| !answer["items"].as_array().unwrap().is_empty())
+        })
+    };
+    for language in ["ru", "en"] {
+        let request = json!({"schemas": ["read"], "language": language});
+        let answer = kit.run("capabilities", request).unwrap();
+        let about = &answer["schemas"]["read"]["request"]["properties"]["at"]["description"];
+        let known = examples(about.as_str().unwrap());
+        assert_eq!(known.len(), 7, "{known:?}");
+        for at in known {
+            assert!(reads(None, &at), "{language}: {at}");
+        }
+        for format in answer["formats"].as_array().unwrap() {
+            let kind = format["kind"].as_str().unwrap();
+            let known = examples(format["address"].as_str().unwrap());
+            assert!(!known.is_empty(), "{kind}");
+            for at in known {
+                assert!(reads(Some(kind), &at), "{language} {kind}: {at}");
+            }
+        }
+    }
+}
