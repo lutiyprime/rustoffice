@@ -22,6 +22,26 @@ mod pages;
 mod project;
 mod samples;
 
+/// Поля вкладок, с которыми обе остаются в одной строке. Широкий шрифт системы,
+/// например DejaVu Sans в Linux, иначе уводит вторую вкладку на новую строку.
+fn tab_padding(ui: &Ui, names: [&str; 2]) -> f32 {
+    let usual = ui.spacing().button_padding.x;
+    let text: f32 = names
+        .into_iter()
+        .map(|name| {
+            let text = egui::WidgetText::from(name);
+            let wrap = Some(egui::TextWrapMode::Extend);
+            text.into_galley(ui, wrap, f32::INFINITY, egui::TextStyle::Body)
+                .size()
+                .x
+        })
+        .sum();
+    let room = ui.available_width() - text - ui.spacing().item_spacing.x;
+    let fit = (room / 4.).floor();
+    // Слишком узкой панели не хватит и тесных полей: там остается перенос.
+    if fit < 4. { usual } else { usual.min(fit) }
+}
+
 pub(crate) fn narrow(width: f32) -> bool {
     width <= 860.
 }
@@ -147,6 +167,7 @@ impl Side {
                     (false, language.pick("Страницы", "Pages")),
                     (true, language.pick("Закладки", "Bookmarks")),
                 ];
+                ui.spacing_mut().button_padding.x = tab_padding(ui, choices.map(|(_, name)| name));
                 for (value, name) in choices {
                     let button = egui::Button::new(name)
                         .frame_when_inactive(false)

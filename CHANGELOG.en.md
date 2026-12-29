@@ -16,6 +16,10 @@
 - Address examples in descriptions can be passed as they are. `kind` also takes `docx`, `xlsx`, `pptx` and `md`.
 - **Changed answer.** `before_mode` and `after_mode` are no longer returned when they are `inherit`.
 
+### Window
+
+- The Pages and Bookmarks tabs in the PDF sidebar stay on one row with a wide system font, for example on Linux.
+
 ### Speed
 
 - Large Markdown files with tens of thousands of headings open in a fraction of a second.
