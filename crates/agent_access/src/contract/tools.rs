@@ -51,8 +51,8 @@ static TOOLS: [Tool; 16] = [
         name: "capabilities",
         title: Phrase::new("Возможности", "Capabilities"),
         about: Phrase::new(
-            "Форматы, операции правки, границы доступа, OCR и функции Excel. С kind выдаёт схемы и примеры операций.",
-            "Formats, edit operations, access limits, OCR and Excel functions. With kind it returns operation schemas and examples.",
+            "Форматы, операции правки, границы доступа, OCR и функции Excel. С kind и ops выдает схемы и примеры нужных операций.",
+            "Formats, edit operations, access limits, OCR and Excel functions. With kind and ops it returns schemas and examples of the operations you need.",
         ),
         writes: false,
         request: CapabilitiesRequest::schema,

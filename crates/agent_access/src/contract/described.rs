@@ -62,8 +62,8 @@ impl Described for ro_commands::Edit {
             "properties": {"op": {"type": "string"}},
             "required": ["op"],
             "description": language.pick(
-                "операции и их поля выдаёт capabilities с параметром kind",
-                "capabilities with the kind parameter lists the operations and their fields",
+                "поля операций: capabilities с kind и ops",
+                "operation fields: capabilities with kind and ops",
             ),
         })
     }

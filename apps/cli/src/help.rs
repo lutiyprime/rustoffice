@@ -194,6 +194,14 @@ pub const FLAGS: &[Flag] = &[
         ),
     ),
     Flag::with(
+        "ops",
+        Phrase::new("список", "list"),
+        Phrase::new(
+            "вместе с --kind: схемы только этих операций, через запятую",
+            "with --kind: schemas of these operations only, comma separated",
+        ),
+    ),
+    Flag::with(
         "function",
         Phrase::new("имя", "name"),
         Phrase::new(
@@ -259,7 +267,7 @@ const SHARED: &[&str] = &[
 /// Как вызывать команду и какие ключи ей нужны.
 fn usage(name: &str) -> (Phrase, &'static [&'static str]) {
     match name {
-        "capabilities" => (Phrase::new("", ""), &["kind", "function", "schema"]),
+        "capabilities" => (Phrase::new("", ""), &["kind", "ops", "function", "schema"]),
         "inspect" => (Phrase::new("<файл>", "<file>"), &[]),
         "read" => (
             Phrase::new("<файл>", "<file>"),

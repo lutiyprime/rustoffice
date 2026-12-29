@@ -59,3 +59,34 @@ fn control_characters_are_refused_instead_of_lost() {
     let done = kit.run("apply", request).unwrap();
     assert_eq!(done["changes"][0]["after"], "слева\tсправа");
 }
+
+#[test]
+fn capabilities_describe_only_the_wanted_operations() {
+    let kit = Kit::new("ops");
+    let ask = |request: Value| kit.run("capabilities", request);
+    let short = ask(json!({"kind": "sheets", "ops": ["set_cells", "sort"]})).unwrap();
+    let whole = ask(json!({"kind": "sheets"})).unwrap();
+    let found = short["formats"][0]["operations"].as_array().unwrap();
+    let known = whole["formats"][0]["operations"].as_array().unwrap();
+    assert_eq!(found.len(), 2);
+    assert!(known.len() > 50);
+    for own in found {
+        assert!(own["schema"].is_object() && own["example"].is_object());
+        assert!(known.contains(own));
+    }
+    let length = short.to_string().chars().count();
+    assert!(length < 10_000, "{length}");
+    let fails = [
+        (json!({"kind": "sheets", "ops": ["set_cell"]}), "set_cell"),
+        (json!({"kind": "writer", "ops": ["set_cells"]}), "set_cells"),
+        (json!({"ops": ["set_cells"]}), "kind"),
+        (json!({"kind": "sheets", "ops": []}), "ops"),
+    ];
+    for (request, part) in fails {
+        let failure = ask(request).unwrap_err();
+        assert_eq!(failure.code, ErrorCode::InvalidRequest);
+        for language in Language::ALL {
+            assert!(failure.localize(language).contains(part));
+        }
+    }
+}

@@ -380,3 +380,24 @@ trailer
 startxref
 170
 %%EOF";
+
+#[test]
+fn capabilities_take_a_list_of_operations() {
+    let folder = Folder::new("ops");
+    let arguments = [
+        "capabilities",
+        "--kind",
+        "sheets",
+        "--ops",
+        "set_cells, sort",
+        "--json",
+    ];
+    let answer = json(&folder.run(&arguments));
+    let operations = answer["formats"][0]["operations"].as_array().unwrap();
+    let names: Vec<_> = operations
+        .iter()
+        .map(|own| own["op"].as_str().unwrap())
+        .collect();
+    assert_eq!(names.len(), 2);
+    assert!(names.contains(&"set_cells") && names.contains(&"sort"));
+}

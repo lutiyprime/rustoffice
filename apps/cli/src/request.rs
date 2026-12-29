@@ -40,6 +40,7 @@ pub fn build(tool: &Tool, arguments: &Arguments, language: Language) -> Result<V
     match tool.name {
         "capabilities" => {
             set("kind", one("kind")?.map(Value::from));
+            set("ops", one("ops")?.map(names));
             set("functions", list("function"));
             set("schemas", list("schema"));
         }
@@ -59,11 +60,7 @@ pub fn build(tool: &Tool, arguments: &Arguments, language: Language) -> Result<V
     if tool.name == "spelling" {
         set("ignore", list("ignore"));
     }
-    let fields_wanted = one("fields")?.map(|text| {
-        let names = text.split(',').map(|name| Value::from(name.trim()));
-        Value::Array(names.collect())
-    });
-    set("fields", fields_wanted);
+    set("fields", one("fields")?.map(names));
     if tool.name == "verify" {
         set("expect", list("expect"));
         set("source", one("source")?.map(Value::from));
@@ -131,6 +128,12 @@ pub fn build(tool: &Tool, arguments: &Arguments, language: Language) -> Result<V
         }));
     }
     Ok(Value::Object(fields))
+}
+
+/// Имена через запятую.
+fn names(text: String) -> Value {
+    let names = text.split(',').map(|name| Value::from(name.trim()));
+    Value::Array(names.collect())
 }
 
 /// Числовой ключ.

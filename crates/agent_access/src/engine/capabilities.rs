@@ -25,10 +25,11 @@ impl Engine {
     ) -> Result<CapabilitiesResult, Failure> {
         let language = scope.language;
         let only = request.kind.as_deref().map(parse_kind).transpose()?;
+        let ops = operations(request.ops.as_deref(), only)?;
         let kinds = DocumentKind::ALL.into_iter();
         let formats = kinds
             .filter(|kind| only.is_none_or(|only| only == *kind))
-            .map(|kind| format_info(kind, only.is_some(), language))
+            .map(|kind| format_info(kind, only.is_some(), &ops, language))
             .collect();
         let functions = request.functions.as_ref().map(|names| {
             let names = names.iter();
@@ -75,7 +76,51 @@ impl Engine {
     }
 }
 
-fn format_info(kind: DocumentKind, is_detailed: bool, language: Language) -> FormatInfo {
+/// Операции, которые попадут в ответ. Незнакомое имя - ошибка: иначе пустой
+/// ответ выглядел бы как запрет правки.
+fn operations(
+    wanted: Option<&[String]>,
+    kind: Option<DocumentKind>,
+) -> Result<Vec<&'static str>, Failure> {
+    let Some(wanted) = wanted else {
+        return Ok(Vec::new());
+    };
+    let Some(kind) = kind else {
+        return Err(Failure::invalid(
+            "вместе с ops укажите kind",
+            "specify kind together with ops",
+        ));
+    };
+    if wanted.is_empty() {
+        return Err(Failure::invalid(
+            "назовите в ops хотя бы одну операцию",
+            "name at least one operation in ops",
+        ));
+    }
+    let known: Vec<&'static str> = operations_for(kind).map(|info| info.name).collect();
+    let find = |name: &String| {
+        let found = known.iter().find(|own| *own == name).copied();
+        found.ok_or_else(|| {
+            let (kind, known) = (kind.id(), known.join(", "));
+            Failure::with(ErrorCode::InvalidRequest, |language| {
+                tr!(
+                    language,
+                    "у вида {kind} нет операции {name}. Допустимы {known}",
+                    "the kind {kind} has no operation {name}. Use one of {known}"
+                )
+            })
+        })
+    };
+    wanted.iter().map(find).collect()
+}
+
+/// Пустой список операций означает все.
+fn format_info(
+    kind: DocumentKind,
+    is_detailed: bool,
+    ops: &[&str],
+    language: Language,
+) -> FormatInfo {
     let address = match kind {
         DocumentKind::Writer => Phrase::new(
             "абзац p5 или абзацы p5:p9",
@@ -99,7 +144,9 @@ fn format_info(kind: DocumentKind, is_detailed: bool, language: Language) -> For
             "pages 1:3, line of a page 2/5, recognized word 2/w1, annotation a1",
         ),
     };
-    let operations = operations_for(kind).map(|info| OperationSummary {
+    let operations = operations_for(kind);
+    let operations = operations.filter(|info| ops.is_empty() || ops.contains(&info.name));
+    let operations = operations.map(|info| OperationSummary {
         op: info.name.into(),
         about: info.about.get(language).into(),
         schema: is_detailed.then(|| operation_schema(info, language)),
