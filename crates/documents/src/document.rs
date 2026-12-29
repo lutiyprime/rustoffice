@@ -132,6 +132,32 @@ macro_rules! each {
     };
 }
 
+/// Расширения Office, OpenDocument и PDF. Файл с таким именем не бывает
+/// пустым, а без проверки он открылся бы заметкой Markdown.
+fn is_office(extension: &str) -> bool {
+    let own = [
+        DocumentKind::Writer,
+        DocumentKind::Sheets,
+        DocumentKind::Slides,
+        DocumentKind::Pdf,
+    ];
+    let foreign = [
+        Foreign::Doc,
+        Foreign::Xls,
+        Foreign::Ppt,
+        Foreign::Xlsb,
+        Foreign::Xlam,
+        Foreign::Rtf,
+        Foreign::Odt,
+        Foreign::Ods,
+        Foreign::Odp,
+    ];
+    // Второе расширение, например `dot` или `pot`, бывает и у обычного текста.
+    let foreign = foreign.iter().filter_map(|own| own.extensions().first());
+    let mut known = own.iter().flat_map(|own| own.extensions()).chain(foreign);
+    known.any(|own| own.eq_ignore_ascii_case(extension))
+}
+
 impl OpenDocument {
     pub fn open(bytes: impl Into<Arc<[u8]>>, options: &OpenOptions) -> Result<Self, DocumentError> {
         Self::open_with_syntax(bytes.into(), options, Syntax::Markdown)
@@ -192,6 +218,9 @@ impl OpenDocument {
         options: &OpenOptions,
     ) -> Result<Self, DocumentError> {
         let bytes = bytes.into();
+        if bytes.is_empty() && is_office(extension) {
+            return Err(DocumentError::empty(extension));
+        }
         let syntax =
             ro_source::CodeLanguage::detect(extension).map_or(Syntax::Markdown, Syntax::Code);
         let document = Self::open_with_syntax(Arc::clone(&bytes), options, syntax)?;

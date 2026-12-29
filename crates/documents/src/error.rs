@@ -26,6 +26,20 @@ impl DocumentError {
         }
     }
 
+    pub(crate) fn empty(extension: &str) -> Self {
+        let text = |language| {
+            tr!(
+                language,
+                "файл .{extension} пуст: в нем 0 байт, документа нет",
+                "the .{extension} file is empty: it has 0 bytes and no document"
+            )
+        };
+        Self::Unreadable {
+            russian: text(Language::Russian),
+            english: text(Language::English),
+        }
+    }
+
     pub(crate) fn too_large(limit: u64) -> Self {
         Self::of(&ro_codecs::CodecError::Limit {
             what: Phrase::new("размер файла", "file size"),

@@ -316,3 +316,27 @@ fn a_kind_can_be_named_by_its_extension() {
             .contains("writer (docx)")
     );
 }
+
+#[test]
+fn empty_office_files_are_unreadable_and_empty_text_is_not() {
+    let kit = Kit::new("empty");
+    let inspect = |name: &str| {
+        let path = kit.path(&format!("in/{name}"));
+        std::fs::write(&path, b"").unwrap();
+        kit.run("inspect", json!({"path": path}))
+    };
+    for extension in [
+        "docx", "DOCX", "docm", "xlsx", "xltx", "pptx", "ppsx", "pdf", "doc", "xls", "ppt", "odt",
+        "ods", "odp", "rtf", "xlsb",
+    ] {
+        let failure = inspect(&format!("empty.{extension}")).unwrap_err();
+        assert_eq!(failure.code, ErrorCode::Unreadable, "{extension}");
+        assert!(failure.localize(Language::Russian).contains("пуст"));
+    }
+    for extension in ["md", "txt", "rs", "tex"] {
+        assert!(
+            inspect(&format!("empty.{extension}")).is_ok(),
+            "{extension}"
+        );
+    }
+}
