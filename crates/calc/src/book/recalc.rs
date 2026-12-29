@@ -1,5 +1,6 @@
 use std::collections::{HashMap, HashSet, VecDeque};
 use std::sync::Arc;
+use std::time::{Duration, Instant};
 
 use super::cells::with_stack;
 use super::{
@@ -17,6 +18,9 @@ const STACK: usize = 512 << 20;
 const MAX_ROUNDS: usize = 64;
 /// С какого числа изменённых ячеек зависимые формулы ищутся сразу для всех.
 const MANY: usize = 1024;
+/// Сколько считать формулы при открытии. Файл меньше килобайта может требовать
+/// часов расчета, а человек и агент хотели только посмотреть книгу.
+const LOADING: Duration = Duration::from_secs(10);
 
 /// Что произошло при пересчёте.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -48,20 +52,27 @@ impl Book {
             .into_iter()
             .chain(self.graph.volatile())
             .collect();
-        self.run(seeds)
+        self.run(seeds, None)
     }
 
     /// Вычисляет все формулы заново, не доверяя сохранённым значениям.
     pub fn calculate_all(&mut self) -> Recalculation {
         self.changed.clear();
         let seeds = self.formula_keys();
-        self.run(seeds)
+        self.run(seeds, None)
     }
 
     /// Готовит к показу книгу, прочитанную из файла. Формулы без сохраненного
     /// значения вычисляются, а в ручном режиме отмечаются устаревшими. Циклы
     /// получают свое состояние. Остальные сохраненные значения не меняются.
     pub fn complete_loaded(&mut self) -> Recalculation {
+        self.complete_within(LOADING)
+    }
+
+    /// То же с другим пределом времени. Что не успели посчитать, остается
+    /// устаревшим и ждет обычного пересчета.
+    pub fn complete_within(&mut self, limit: Duration) -> Recalculation {
+        let deadline = Instant::now().checked_add(limit);
         let missing: Vec<CellKey> = self
             .formula_keys()
             .into_iter()
@@ -77,7 +88,7 @@ impl Book {
                     for key in &missing {
                         self.changed.remove(key);
                     }
-                    report = self.run(missing);
+                    report = self.run(missing, deadline);
                 }
                 // Список изменений ждет ручного расчета.
                 CalculationMode::Manual => {
@@ -89,13 +100,13 @@ impl Book {
                 }
             }
         }
-        self.mark_loaded_cycles(&mut report);
+        self.mark_loaded_cycles(&mut report, deadline);
         report
     }
 
     /// Отмечает циклы среди сохраненных значений. Расчет идет на копии: сами
     /// значения остаются такими, как в файле.
-    fn mark_loaded_cycles(&mut self, report: &mut Recalculation) {
+    fn mark_loaded_cycles(&mut self, report: &mut Recalculation, deadline: Option<Instant>) {
         if self.settings.iterate {
             return;
         }
@@ -107,7 +118,7 @@ impl Book {
         if suspected.is_empty() {
             return;
         }
-        for key in self.clone().run(suspected).circular {
+        for key in self.clone().run(suspected, deadline).circular {
             if let Some(record) = self.record_mut(key)
                 && record.state != CalculationState::Circular
             {
@@ -172,7 +183,7 @@ impl Book {
         report
     }
 
-    fn run(&mut self, seeds: Vec<CellKey>) -> Recalculation {
+    fn run(&mut self, seeds: Vec<CellKey>, deadline: Option<Instant>) -> Recalculation {
         if seeds.is_empty() {
             return Recalculation::default();
         }
@@ -181,7 +192,7 @@ impl Book {
             let mut counts: HashMap<CellKey, usize> = HashMap::new();
             let mut seeds = seeds;
             for _ in 0..MAX_ROUNDS * 4 {
-                seeds = self.round(&seeds, &mut counts, &mut report);
+                seeds = self.round(&seeds, &mut counts, &mut report, deadline);
                 if seeds.is_empty() {
                     break;
                 }
@@ -257,6 +268,7 @@ impl Book {
         seeds: &[CellKey],
         counts: &mut HashMap<CellKey, usize>,
         report: &mut Recalculation,
+        deadline: Option<Instant>,
     ) -> Vec<CellKey> {
         let (nodes, edges) = self.affected(seeds);
         let mut waiting = vec![0usize; nodes.len()];
@@ -271,7 +283,7 @@ impl Book {
             .collect();
         let mut touched: Vec<CellKey> = Vec::new();
         while let Some(index) = ready.pop_front() {
-            self.compute(nodes[index], counts, report, &mut touched);
+            self.compute(nodes[index], counts, report, &mut touched, deadline);
             for target in &edges[index] {
                 waiting[*target] -= 1;
                 if waiting[*target] == 0 {
@@ -281,7 +293,7 @@ impl Book {
         }
         // Остались циклы и всё, что от них зависит.
         for key in &nodes {
-            self.compute(*key, counts, report, &mut touched);
+            self.compute(*key, counts, report, &mut touched, deadline);
         }
         touched
     }
@@ -316,10 +328,16 @@ impl Book {
         counts: &mut HashMap<CellKey, usize>,
         report: &mut Recalculation,
         touched: &mut Vec<CellKey>,
+        deadline: Option<Instant>,
     ) {
         let mut stack = vec![key];
         while let Some(top) = stack.last().copied() {
             if !self.is_dirty(top) {
+                stack.pop();
+                continue;
+            }
+            if deadline.is_some_and(|deadline| Instant::now() >= deadline) {
+                self.postpone(top);
                 stack.pop();
                 continue;
             }
@@ -344,6 +362,15 @@ impl Book {
                 },
             }
         }
+    }
+
+    /// Оставляет формулу до обычного пересчета вместе с прежним значением.
+    fn postpone(&mut self, key: CellKey) {
+        self.set_dirty(key, false);
+        if let Some(record) = self.record_mut(key) {
+            record.state = CalculationState::Stale;
+        }
+        self.changed.insert(key);
     }
 
     fn resolve_cycle(&mut self, members: &[CellKey], report: &mut Recalculation) {

@@ -418,6 +418,28 @@ fn manual_books_keep_missing_values_stale_until_asked() {
 }
 
 #[test]
+fn loading_stops_at_the_time_limit_and_says_so() {
+    let mut f = Fixture::new();
+    f.book.load_value(f.at("A1"), Value::Number(2.0)).unwrap();
+    load(&mut f, "B1", "=A1*3", None);
+    load(&mut f, "C1", "=B1+1", Some(1.0));
+    load(&mut f, "D1", "=A1+1", Some(3.0));
+    let done = f.book.complete_within(std::time::Duration::ZERO);
+    assert!(done.evaluated.is_empty());
+    assert_eq!(
+        (f.value("B1"), f.state("B1")),
+        (Value::Blank, CalculationState::Stale)
+    );
+    assert_eq!(f.state("C1"), CalculationState::Stale);
+    // Сохраненному значению, которое ни от чего не зависит, верить можно.
+    assert_eq!(f.state("D1"), CalculationState::Current);
+    // Обычный пересчет досчитывает остальное.
+    f.book.recalculate();
+    assert_eq!((f.number("B1"), f.number("C1")), (6.0, 7.0));
+    assert_eq!(f.state("C1"), CalculationState::Current);
+}
+
+#[test]
 fn unknown_functions_without_saved_values_are_unsupported() {
     let mut f = Fixture::new();
     load(&mut f, "A1", "=MYBANK.RATE(1)", None);
