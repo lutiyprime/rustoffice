@@ -146,6 +146,13 @@ pub fn report(language: Language) -> Vec<u8> {
     archive.into_bytes()
 }
 
+/// Книга с листом `Data`. Строки листа и хвост книги записаны как есть: так
+/// тест получает файл, который сама программа не создала бы.
+pub fn raw(rows: &str, tail: &str) -> Vec<u8> {
+    let sheet = format!("<sheetData>{rows}</sheetData>");
+    book(Language::Russian, &[("Data", sheet)], tail).into_bytes()
+}
+
 pub fn x01() -> Vec<u8> {
     report(Language::Russian)
 }

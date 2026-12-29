@@ -52,7 +52,7 @@ pub use error::{CommandError, ErrorCode};
 pub use example::operation_example;
 pub use figure::ShapeFields;
 pub use formatting::{CellAlign, Formatting, ListStyle, TextAlign};
-pub use health::warnings;
+pub use health::{calculation_warnings, warnings};
 pub use item::{Change, Item, Overview};
 pub use leftover::{echoes, leftovers};
 pub use macros::{edit_macros, macros};

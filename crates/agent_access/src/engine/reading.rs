@@ -1,6 +1,9 @@
 //! Обзор, чтение и поиск.
 
-use ro_commands::{Item, details, hidden, macros, overview, search_text, signatures, warnings};
+use ro_commands::{
+    Item, calculation_warnings, details, hidden, macros, overview, search_text, signatures,
+    warnings,
+};
 use ro_documents::OpenDocument;
 use serde_json::{Map, Value};
 
@@ -72,12 +75,18 @@ impl Engine {
             scope.language.tag(),
         ];
         let start = Cursor::resume(request.cursor.as_deref(), &view.revision, &query)?;
+        // Продолжение чтения предупреждения не повторяет.
+        let warnings = match &request.cursor {
+            Some(_) => Vec::new(),
+            None => calculation_warnings(&view.document, scope.language),
+        };
         let mut answer = ReadResult {
             path: view.path.to_string_lossy().into_owned(),
             revision: view.revision.to_string(),
             truncated: true,
             next_cursor: Some(reserve_cursor(&view.revision, &query)),
             items: Vec::new(),
+            warnings: (!warnings.is_empty()).then_some(warnings),
         };
         let mut portion = Portion::new(start, bytes, &answer)?;
         ro_commands::read(&view.document, at, scope.language, &mut |item| {

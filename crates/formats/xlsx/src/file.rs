@@ -23,13 +23,18 @@ pub struct XlsxFile {
 }
 
 impl XlsxFile {
-    /// Открывает книгу. Формулы не пересчитываются: видны сохранённые значения.
+    /// Открывает книгу. Сохраненные значения не пересчитываются. Формулы, у
+    /// которых их нет, вычисляются в памяти: файл от этого не меняется.
     pub fn open(
         bytes: impl Into<Arc<[u8]>>,
         limits: Limits,
         environment: Environment,
     ) -> Result<(Self, Workbook), XlsxError> {
-        Self::open_as(bytes, limits, environment, &[])
+        let (file, mut workbook) = Self::open_as(bytes, limits, environment, &[])?;
+        if !workbook.book.complete_loaded().evaluated.is_empty() {
+            workbook.refresh_charts();
+        }
+        Ok((file, workbook))
     }
 
     /// Открывает книгу, листы которой по порядку получают заданные номера.

@@ -28,6 +28,7 @@ mod word;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
+use ro_calc::{CalculationState, CellKey};
 use ro_documents::{DocumentKind, OpenDocument};
 use ro_i18n::{Language, Phrase};
 use ro_pdf_format::Standard;
@@ -136,8 +137,41 @@ pub struct Outcome {
 /// Ход работы: сколько страниц готово и сколько всего.
 pub type Progress<'a> = &'a dyn Fn(usize, usize);
 
+const UNCOUNTED: Phrase = Phrase::new(
+    "Часть формул не посчитана: их ячейки пустые или показывают прежнее значение",
+    "Some formulas are not calculated: their cells are empty or show the previous value",
+);
+
+/// Есть ли в книге формулы, результату которых нельзя верить.
+fn has_uncounted(document: &OpenDocument) -> bool {
+    let OpenDocument::Sheets(opened) = document else {
+        return false;
+    };
+    let book = &opened.session.model().book;
+    book.sheets().iter().any(|sheet| {
+        sheet.formulas().any(|(cell, _)| {
+            let view = book.view(CellKey::new(sheet.id, cell));
+            view.state != CalculationState::Current
+        })
+    })
+}
+
 /// Готовит файлы. Источник после этого не нужен.
 pub fn export(
+    source: Source,
+    order: &Order,
+    cancel: &Cancel,
+    progress: Progress<'_>,
+) -> Result<Outcome, ExportError> {
+    let is_uncounted = has_uncounted(&source.document);
+    let mut outcome = convert(source, order, cancel, progress)?;
+    if is_uncounted {
+        outcome.notes.push(UNCOUNTED);
+    }
+    Ok(outcome)
+}
+
+fn convert(
     source: Source,
     order: &Order,
     cancel: &Cancel,

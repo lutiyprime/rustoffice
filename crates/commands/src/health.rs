@@ -1,8 +1,8 @@
 //! Предупреждения о состоянии документа.
 
-use ro_calc::{CalculationState, CellKey};
+use ro_calc::{CalculationState, CellKey, ValueSource};
 use ro_documents::OpenDocument;
-use ro_i18n::{Language, tr};
+use ro_i18n::{Language, Phrase, tr};
 use ro_sheets::Workbook;
 
 /// Больше неподходящих значений листа не считаем.
@@ -24,7 +24,11 @@ pub fn warnings(document: &OpenDocument, language: Language) -> Vec<String> {
         output.push(text.to_owned());
     }
     match document {
-        OpenDocument::Sheets(opened) => output.extend(cells(opened.session.model(), language)),
+        OpenDocument::Sheets(opened) => {
+            let model = opened.session.model();
+            output.extend(calculation(model, language));
+            output.extend(cells(model, language));
+        }
         OpenDocument::Pdf(opened) => {
             let model = opened.session.model();
             output.extend(words(model, language));
@@ -33,6 +37,15 @@ pub fn warnings(document: &OpenDocument, language: Language) -> Vec<String> {
         _ => {}
     }
     output
+}
+
+/// Только то, что касается расчета: почему показанным числам нельзя верить.
+/// Чтение повторяет эти предупреждения рядом с ячейками.
+pub fn calculation_warnings(document: &OpenDocument, language: Language) -> Vec<String> {
+    match document {
+        OpenDocument::Sheets(opened) => calculation(opened.session.model(), language),
+        _ => Vec::new(),
+    }
 }
 
 /// Распознанные слова, в которых служба OCR не уверена.
@@ -81,9 +94,22 @@ fn list(what: &str, places: &[String], language: Language) -> String {
     )
 }
 
-fn cells(book: &Workbook, language: Language) -> Vec<String> {
-    let mut output = Vec::new();
-    let (mut stale, mut circular, mut unsupported, mut errors) =
+/// Адреса ячеек одним предупреждением.
+fn report(
+    output: &mut Vec<String>,
+    book: &Workbook,
+    cells: &[CellKey],
+    what: Phrase,
+    language: Language,
+) {
+    if !cells.is_empty() {
+        let places: Vec<String> = cells.iter().map(|key| book.address(*key)).collect();
+        output.push(list(what.get(language), &places, language));
+    }
+}
+
+fn calculation(book: &Workbook, language: Language) -> Vec<String> {
+    let (mut stale, mut circular, mut unsupported, mut missing) =
         (Vec::new(), Vec::new(), Vec::new(), Vec::new());
     for sheet in book.book.sheets() {
         for (cell, _) in sheet.formulas() {
@@ -92,31 +118,59 @@ fn cells(book: &Workbook, language: Language) -> Vec<String> {
             match view.state {
                 CalculationState::Stale => stale.push(key),
                 CalculationState::Circular => circular.push(key),
+                CalculationState::Unsupported(_) if view.source == ValueSource::None => {
+                    missing.push(key);
+                }
                 CalculationState::Unsupported(_) => unsupported.push(key),
-                CalculationState::Current if view.value.is_error() => errors.push(key),
                 CalculationState::Current => {}
             }
         }
     }
-    let mut report = |cells: Vec<CellKey>, russian: &str, english: &str| {
-        if cells.is_empty() {
-            return;
-        }
-        let places: Vec<String> = cells.iter().map(|key| book.address(*key)).collect();
-        output.push(list(language.pick(russian, english), &places, language));
-    };
-    report(
-        stale,
-        "ячейки ждут пересчёта",
-        "cells waiting for recalculation",
-    );
-    report(circular, "циклические ссылки", "circular references");
-    report(
-        unsupported,
-        "показаны сохранённые значения, функция не вычисляется",
-        "saved values are shown, the function is not evaluated",
-    );
-    report(errors, "формулы с ошибкой", "formulas with an error");
+    let mut output = Vec::new();
+    for (cells, what) in [
+        (
+            stale,
+            Phrase::new("ячейки ждут пересчёта", "cells waiting for recalculation"),
+        ),
+        (
+            circular,
+            Phrase::new("циклические ссылки", "circular references"),
+        ),
+        (
+            unsupported,
+            Phrase::new(
+                "показаны сохранённые значения, функция не вычисляется",
+                "saved values are shown, the function is not evaluated",
+            ),
+        ),
+        (
+            missing,
+            Phrase::new(
+                "функция не вычисляется, сохраненного значения в файле нет",
+                "the function is not evaluated and the file has no saved value",
+            ),
+        ),
+    ] {
+        report(&mut output, book, &cells, what, language);
+    }
+    output
+}
+
+fn cells(book: &Workbook, language: Language) -> Vec<String> {
+    let mut output = Vec::new();
+    let sheets = book.book.sheets().iter();
+    let errors = sheets.flat_map(|sheet| {
+        let formulas = sheet.formulas();
+        formulas.map(|(cell, _)| CellKey::new(sheet.id, cell))
+    });
+    let errors: Vec<CellKey> = errors
+        .filter(|key| {
+            let view = book.book.view(*key);
+            view.state == CalculationState::Current && view.value.is_error()
+        })
+        .collect();
+    let what = Phrase::new("формулы с ошибкой", "formulas with an error");
+    report(&mut output, book, &errors, what, language);
     let sheets = book.book.sheets().iter();
     let invalid = sheets.flat_map(|sheet| {
         let cells = book.invalid_cells(sheet.id, None, MAX_INVALID, language);
@@ -124,10 +178,11 @@ fn cells(book: &Workbook, language: Language) -> Vec<String> {
             .into_iter()
             .map(move |cell| CellKey::new(sheet.id, cell))
     });
-    report(
-        invalid.collect(),
+    let invalid: Vec<CellKey> = invalid.collect();
+    let what = Phrase::new(
         "значения не подходят проверке данных",
         "values do not match the data validation",
     );
+    report(&mut output, book, &invalid, what, language);
     output
 }

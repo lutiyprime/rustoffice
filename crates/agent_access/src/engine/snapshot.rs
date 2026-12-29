@@ -1,7 +1,7 @@
 //! Снимок страницы или один растр из PDF без записи файлов.
 
 use ro_codecs::base64;
-use ro_commands::{ErrorCode, PdfImage, pdf_image};
+use ro_commands::{ErrorCode, PdfImage, calculation_warnings, pdf_image};
 use ro_documents::OpenDocument;
 use ro_export::{Format, Order, export};
 use ro_i18n::tr;
@@ -80,6 +80,7 @@ impl Engine {
         }
         let mut data = String::new();
         base64::encode(&bytes, &mut data);
+        let warnings = calculation_warnings(&source.document, scope.language);
         Ok(SnapshotResult {
             path: source.path.to_string_lossy().into_owned(),
             revision: source.revision.to_string(),
@@ -88,6 +89,7 @@ impl Engine {
             size: size as u64,
             mime_type: "image/png".to_owned(),
             data,
+            warnings: (!warnings.is_empty()).then_some(warnings),
         })
     }
 }

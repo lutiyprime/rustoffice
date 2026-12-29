@@ -360,6 +360,75 @@ fn cycles_are_reported_and_iterated() {
     assert!((f.number("A1") - 2.0).abs() < 0.01, "{}", f.number("A1"));
 }
 
+/// Книга из файла: у формулы может не быть сохраненного значения.
+fn load(f: &mut Fixture, address: &str, text: &str, cached: Option<f64>) {
+    let key = f.at(address);
+    let formula = Formula::parse(text, Language::English, FormulaKind::Legacy, key.cell);
+    let formula = Arc::new(formula.expect("формула"));
+    let cached = cached.map(Value::Number);
+    f.book.load_formula(key, formula, cached).expect("загрузка");
+}
+
+#[test]
+fn formulas_without_saved_values_are_calculated_on_loading() {
+    let mut f = Fixture::new();
+    f.book.load_value(f.at("A1"), Value::Number(2.0)).unwrap();
+    f.book.load_value(f.at("B1"), Value::Number(3.0)).unwrap();
+    load(&mut f, "D1", "=C1+1", None);
+    load(&mut f, "C1", "=A1*B1", None);
+    // Сохраненное значение остается как в файле, даже если расчет дал бы другое.
+    load(&mut f, "E1", "=A1+B1", Some(77.0));
+    // А это прочитано до того, как появилось C1.
+    load(&mut f, "F1", "=C1*10", Some(0.0));
+    let done = f.book.complete_loaded();
+    assert!(done.circular.is_empty());
+    assert_eq!((f.number("C1"), f.number("D1")), (6.0, 7.0));
+    assert_eq!((f.number("E1"), f.number("F1")), (77.0, 60.0));
+    assert_eq!(f.state("C1"), CalculationState::Current);
+    assert_eq!(f.book.view(f.at("C1")).source, ValueSource::Computed);
+    assert_eq!(f.book.view(f.at("E1")).source, ValueSource::Cached);
+    assert!(f.recalculate().is_empty());
+}
+
+#[test]
+fn manual_books_keep_missing_values_stale_until_asked() {
+    let mut f = Fixture::new();
+    f.book.settings.mode = CalculationMode::Manual;
+    f.book.load_value(f.at("A1"), Value::Number(2.0)).unwrap();
+    load(&mut f, "B1", "=A1*3", None);
+    load(&mut f, "C1", "=B1+1", Some(1.0));
+    assert!(f.book.complete_loaded().evaluated.is_empty());
+    assert_eq!(
+        (f.value("B1"), f.state("B1")),
+        (Value::Blank, CalculationState::Stale)
+    );
+    assert_eq!(
+        (f.number("C1"), f.state("C1")),
+        (1.0, CalculationState::Stale)
+    );
+    // Правка в другом месте чужую формулу не вычисляет.
+    f.put("E1", "=A1+1");
+    assert_eq!(f.recalculate(), ["E1"]);
+    assert_eq!(
+        (f.value("B1"), f.state("B1")),
+        (Value::Blank, CalculationState::Stale)
+    );
+    f.book.calculate_now();
+    assert_eq!((f.number("B1"), f.number("C1")), (6.0, 7.0));
+}
+
+#[test]
+fn unknown_functions_without_saved_values_are_unsupported() {
+    let mut f = Fixture::new();
+    load(&mut f, "A1", "=MYBANK.RATE(1)", None);
+    load(&mut f, "B1", "=A1+1", None);
+    f.book.complete_loaded();
+    let state = CalculationState::Unsupported("MYBANK.RATE".into());
+    assert_eq!(f.state("A1"), state);
+    assert_eq!(f.book.view(f.at("A1")).source, ValueSource::None);
+    assert_eq!(f.state("B1"), CalculationState::Stale);
+}
+
 #[test]
 fn table_references_follow_columns() {
     let mut f = Fixture::new();

@@ -58,6 +58,40 @@ impl Book {
         self.run(seeds)
     }
 
+    /// Готовит к показу книгу, прочитанную из файла. Формулы без сохраненного
+    /// значения вычисляются, а в ручном режиме отмечаются устаревшими. Остальные
+    /// сохраненные значения не меняются.
+    pub fn complete_loaded(&mut self) -> Recalculation {
+        let missing: Vec<CellKey> = self
+            .formula_keys()
+            .into_iter()
+            .filter(|key| {
+                let record = self.record(*key);
+                record.is_some_and(|record| record.source == ValueSource::None)
+            })
+            .collect();
+        let mut report = Recalculation::default();
+        if !missing.is_empty() {
+            match self.settings.mode {
+                CalculationMode::Automatic => {
+                    for key in &missing {
+                        self.changed.remove(key);
+                    }
+                    report = self.run(missing);
+                }
+                // Список изменений ждет ручного расчета.
+                CalculationMode::Manual => {
+                    for key in self.affected(&missing).0 {
+                        if let Some(record) = self.record_mut(key) {
+                            record.state = CalculationState::Stale;
+                        }
+                    }
+                }
+            }
+        }
+        report
+    }
+
     fn formula_keys(&self) -> Vec<CellKey> {
         self.sheets
             .iter()
@@ -88,10 +122,12 @@ impl Book {
             .iter()
             .copied()
             .filter(|key| {
+                // Формула из файла, у которой значения не было, ждет расчета.
                 self.formula(*key).is_some()
-                    && self
-                        .record(*key)
-                        .is_some_and(|r| r.source == ValueSource::None)
+                    && self.record(*key).is_some_and(|record| {
+                        record.source == ValueSource::None
+                            && record.state != CalculationState::Stale
+                    })
             })
             .collect();
         let seeds: Vec<CellKey> = self.changed.iter().copied().collect();

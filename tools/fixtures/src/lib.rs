@@ -14,6 +14,7 @@ mod powerpoint;
 mod requests;
 mod word;
 
+pub use excel::raw as raw_workbook;
 pub use word::equations;
 
 use ro_i18n::Language;

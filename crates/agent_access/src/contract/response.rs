@@ -130,6 +130,8 @@ record! {
         truncated: bool = "есть продолжение", "there is more";
         #[serde(skip_serializing_if = "Option::is_none")]
         next_cursor: Option<String> = "передать в cursor", "pass it as cursor";
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        warnings: Option<Vec<String>> = "каким результатам формул нельзя верить, только в первой части", "which formula results cannot be trusted, only in the first part";
     }
 }
 
@@ -321,6 +323,8 @@ record! {
         /// В MCP изображение передаётся отдельным блоком, поэтому поле пустое.
         #[serde(default, skip_serializing_if = "String::is_empty")]
         data: String = "PNG в Base64, в MCP — блок image", "PNG in Base64, an image block in MCP";
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        warnings: Option<Vec<String>> = "каким результатам формул нельзя верить", "which formula results cannot be trusted";
     }
 }
 
