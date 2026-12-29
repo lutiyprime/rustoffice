@@ -267,6 +267,8 @@ impl<'a> Device<'a> for Reader<'_> {
         alpha: f32,
         mask: Option<SoftMask<'a>>,
         blend: BlendMode,
+        _: bool,
+        _: bool,
     ) {
         // Отдельная маска группы не сводится к маске самого растра.
         let (outer, normal) = self.group();

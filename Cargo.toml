@@ -255,8 +255,8 @@ libc = { version = "=0.2.191", default-features = false }
 ctrlc = { version = "3.5.4", default-features = false, features = ["termination"] }
 jiff = { version = "1.0.3", default-features = false, features = ["std", "tz-system", "tzdb-zoneinfo", "tzdb-bundle-platform"] }
 sys-locale = "0.3.2"
-hayro = { version = "0.9.0", default-features = false, features = ["embed-fonts", "embed-cmaps"] }
-hayro-interpret = { version = "0.9.0", default-features = false, features = ["embed-fonts", "embed-cmaps"] }
+hayro = { version = "0.10.0", default-features = false, features = ["embed-fonts", "embed-cmaps"] }
+hayro-interpret = { version = "0.10.0", default-features = false, features = ["embed-fonts", "embed-cmaps"] }
 eframe = { version = "=0.38.0", default-features = false, features = ["accesskit", "clipboard", "glow", "wayland", "x11", "system_fonts", "default_fonts"] }
 vello_cpu = { version = "0.4.0", default-features = false, features = ["std", "u8_pipeline"] }
 windows = { version = "=0.62.2", default-features = false, features = ["std", "Win32_Foundation", "Win32_Graphics_Gdi", "Win32_Graphics_Printing", "Win32_Storage_Xps"] }
