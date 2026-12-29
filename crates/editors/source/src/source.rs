@@ -1,5 +1,6 @@
 use std::ops::Range;
 
+use crate::lines::Lines;
 use crate::statistics::Statistics;
 use ro_i18n::{Language, Localize, Phrase, localized_error, tr};
 use ro_session::Model;
@@ -45,6 +46,7 @@ pub enum Syntax {
 pub struct Source {
     text: String,
     statistics: Statistics,
+    lines: Lines,
     line_ending: LineEnding,
     syntax: Syntax,
 }
@@ -54,6 +56,7 @@ impl Source {
         let text = text.into();
         Self {
             statistics: Statistics::new(&text),
+            lines: Lines::new(&text),
             line_ending: LineEnding::detect(&text),
             text,
             syntax: Syntax::default(),
@@ -85,23 +88,14 @@ impl Source {
 
     /// Номер строки с единицы.
     pub fn line_of(&self, offset: usize) -> usize {
-        self.text.as_bytes()[..offset.min(self.text.len())]
-            .iter()
-            .filter(|byte| **byte == b'\n')
-            .count()
-            + 1
+        self.lines.of(offset)
     }
 
     /// Диапазон строки без перевода строки.
     pub fn line_range(&self, line: usize) -> Option<Range<usize>> {
-        let mut start = 0;
-        for (number, content) in self.text.split('\n').enumerate() {
-            if number + 1 == line {
-                return Some(start..start + content.trim_end_matches('\r').len());
-            }
-            start += content.len() + 1;
-        }
-        None
+        let range = self.lines.range(line, self.text.len())?;
+        let content = self.text[range.clone()].trim_end_matches('\r');
+        Some(range.start..range.start + content.len())
     }
 }
 
@@ -173,6 +167,7 @@ impl Model for Source {
                 end: range.end,
             });
         };
+        self.lines.replace(range.clone(), &operation.with);
         self.statistics
             .replace(&mut self.text, range.clone(), &operation.with);
         Ok(Operation {

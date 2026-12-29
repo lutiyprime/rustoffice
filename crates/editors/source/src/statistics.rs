@@ -41,6 +41,32 @@ mod tests {
     use crate::{Operation, Source};
     use ro_session::Model;
 
+    impl Source {
+        /// Номера и диапазоны, посчитанные с начала текста, как без индекса.
+        fn lines_of_all(&self) -> Vec<(usize, usize)> {
+            let text = self.text();
+            let mut start = 0;
+            let mut count = 0;
+            for (index, content) in text.split('\n').enumerate() {
+                let end = start + content.trim_end_matches('\r').len();
+                assert_eq!(self.line_range(index + 1), Some(start..end), "{text:?}");
+                start += content.len() + 1;
+                count = index + 1;
+            }
+            assert_eq!(
+                (self.line_range(0), self.line_range(count + 1)),
+                (None, None)
+            );
+            let lines = (0..=text.len() + 1).map(|at| {
+                let before = &text.as_bytes()[..at.min(text.len())];
+                let line = before.iter().filter(|byte| **byte == b'\n').count() + 1;
+                assert_eq!(self.line_of(at), line, "{text:?}: {at}");
+                (at, line)
+            });
+            lines.collect()
+        }
+    }
+
     #[test]
     fn counts_match_full_scan_after_replacements_and_undo() {
         let text = "А\u{a0}бв\r\n!🙂 x\t42\u{3000}末";
@@ -57,6 +83,11 @@ mod tests {
                         .unwrap();
                     let expected = Source::new(source.text()).text_counts();
                     assert_eq!(source.text_counts(), expected);
+                    // Индекс строк после правки такой же, как у нового текста.
+                    assert_eq!(
+                        source.lines_of_all(),
+                        Source::new(source.text()).lines_of_all()
+                    );
                     source.apply(&undo).unwrap();
                     assert_eq!(source, Source::new(text));
                 }

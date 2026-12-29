@@ -8,6 +8,7 @@ mod commands;
 mod joint;
 mod language;
 pub use language::CodeLanguage;
+mod lines;
 mod source;
 mod statistics;
 
