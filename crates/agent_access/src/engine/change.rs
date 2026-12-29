@@ -284,9 +284,13 @@ fn write(document: &OpenDocument, extension: &str) -> Result<(Vec<u8>, Vec<Phras
 }
 
 pub(super) fn parse_kind(text: &str) -> Result<DocumentKind, Failure> {
-    DocumentKind::from_id(text).ok_or_else(|| {
+    DocumentKind::from_name(text).ok_or_else(|| {
         Failure::with(ErrorCode::InvalidRequest, |language| {
-            let known = DocumentKind::ALL.map(DocumentKind::id).join(", ");
+            let known = DocumentKind::ALL.map(|kind| match kind.id() == kind.extension() {
+                true => kind.id().to_owned(),
+                false => format!("{} ({})", kind.id(), kind.extension()),
+            });
+            let known = known.join(", ");
             tr!(
                 language,
                 "неизвестный вид документа: {text}. Допустимы {known}",

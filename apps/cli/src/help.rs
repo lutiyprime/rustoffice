@@ -189,8 +189,8 @@ pub const FLAGS: &[Flag] = &[
         "kind",
         Phrase::new("вид", "kind"),
         Phrase::new(
-            "writer, sheets, slides, markdown, pdf",
-            "writer, sheets, slides, markdown, pdf",
+            "writer (docx), sheets (xlsx), slides (pptx), markdown (md), pdf",
+            "writer (docx), sheets (xlsx), slides (pptx), markdown (md), pdf",
         ),
     ),
     Flag::with(

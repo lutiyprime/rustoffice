@@ -294,3 +294,25 @@ fn inherited_spacing_is_not_repeated_for_every_paragraph() {
     assert_eq!(first["after"], json!(6.0));
     assert!(first.get("after_mode").is_none() && first.get("before").is_none());
 }
+
+#[test]
+fn a_kind_can_be_named_by_its_extension() {
+    let kit = Kit::new("kinds");
+    let ask = |kind: &str| kit.run("capabilities", json!({"kind": kind}));
+    for (name, kind) in [
+        ("docx", "writer"),
+        ("xlsx", "sheets"),
+        ("pptx", "slides"),
+        ("md", "markdown"),
+        ("pdf", "pdf"),
+    ] {
+        assert_eq!(ask(name).unwrap(), ask(kind).unwrap(), "{name}");
+    }
+    let failure = ask("odt").unwrap_err();
+    assert_eq!(failure.code, ErrorCode::InvalidRequest);
+    assert!(
+        failure
+            .localize(Language::English)
+            .contains("writer (docx)")
+    );
+}

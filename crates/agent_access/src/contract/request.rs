@@ -12,7 +12,7 @@ record! {
     #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
     #[serde(deny_unknown_fields)]
     pub struct CapabilitiesRequest {
-        kind: Option<String> = "вид документа: writer, sheets, slides, markdown или pdf. Добавляет полные схемы операций", "document kind: writer, sheets, slides, markdown or pdf. Adds full operation schemas";
+        kind: Option<String> = "вид: writer (docx), sheets (xlsx), slides (pptx), markdown (md) или pdf. Добавляет схемы операций", "kind: writer (docx), sheets (xlsx), slides (pptx), markdown (md) or pdf. Adds operation schemas";
         ops: Option<Vec<String>> = "вместе с kind: только эти операции, например set_cells. Без ops ответ огромный", "with kind: these operations only, such as set_cells. Without ops the answer is huge";
         functions: Option<Vec<String>> = "функции Excel, о которых нужны сведения", "Excel functions to describe";
         schemas: Option<Vec<String>> = "команды, для которых нужны схемы запроса и ответа", "commands whose request and response schemas are needed";

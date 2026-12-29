@@ -52,6 +52,13 @@ impl DocumentKind {
         Self::ALL.into_iter().find(|kind| kind.id() == id)
     }
 
+    /// Имя вида или расширение новых файлов: агенты часто называют документ
+    /// `docx`, а не `writer`.
+    pub fn from_name(name: &str) -> Option<Self> {
+        let mut kinds = Self::ALL.into_iter();
+        Self::from_id(name).or_else(|| kinds.find(|kind| kind.extension() == name))
+    }
+
     pub fn name(self) -> Phrase {
         match self {
             Self::Writer => Phrase::new("Документ", "Document"),
