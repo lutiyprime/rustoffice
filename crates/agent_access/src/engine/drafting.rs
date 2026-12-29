@@ -36,6 +36,7 @@ impl Draft {
             changes: preview.changes,
             consequences: preview.consequences,
             changes_truncated: preview.changes_truncated,
+            replaced: preview.replaced,
             warnings: preview.warnings,
             checked: preview.checked,
         }
@@ -51,6 +52,7 @@ impl Draft {
             changes,
             consequences,
             changes_truncated: is_truncated,
+            replaced: self.plan.replaced(),
             warnings: self.warnings.clone(),
             checked: self.checked.clone(),
         }

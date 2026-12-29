@@ -90,3 +90,89 @@ fn capabilities_describe_only_the_wanted_operations() {
         }
     }
 }
+
+#[test]
+fn every_occurrence_is_replaced_in_one_operation() {
+    let kit = Kit::new("all");
+    let make = |kind: &str, file: &str, edits: Value| {
+        let output = kit.path(&format!("out/{file}"));
+        let request = json!({"new": kind, "edits": edits, "output": output});
+        kit.run("apply", request).unwrap();
+        let known = kit.run("inspect", json!({"path": output})).unwrap();
+        (output, known["revision"].clone())
+    };
+    let text = "aa b aa\nпусто\nb aa";
+    let insert = |at: &str| json!([{"op": "insert_after", "at": at, "text": text}]);
+    let files = [
+        make("writer", "a.docx", insert("p1")),
+        make("markdown", "a.md", insert("1")),
+        make(
+            "slides",
+            "a.pptx",
+            json!([{"op": "set_text", "at": "#1/title", "text": text}]),
+        ),
+    ];
+    for (index, (path, revision)) in files.iter().enumerate() {
+        let request = |edit: Value| json!({"path": path, "revision": revision, "edits": [edit]});
+        // Новый текст содержит искомый: повторно он не просматривается.
+        let edit = json!({"op": "replace_text", "find": "aa", "with": "aaa", "all": true});
+        let mut wanted = request(edit);
+        let extension = path.rsplit('.').next().unwrap();
+        wanted["output"] = json!(kit.path(&format!("out/done.{extension}")));
+        let done = kit.run("apply", wanted).unwrap();
+        assert_eq!(done["replaced"], 3, "{done}");
+        let changes = done["changes"].as_array().unwrap();
+        let counts = changes
+            .iter()
+            .map(|change| change["count"].as_u64().unwrap());
+        assert_eq!(counts.sum::<u64>(), 3);
+        let after = kit.run("read", json!({"path": done["path"]})).unwrap();
+        let items = after["items"].as_array().unwrap().iter();
+        let texts: Vec<_> = items.filter_map(|item| item["text"].as_str()).collect();
+        let whole = texts.join("\n");
+        assert!(
+            whole.contains("aaa b aaa\nпусто\nb aaa"),
+            "{index}: {whole}"
+        );
+        let both = json!({"op": "replace_text", "find": "aa", "with": "c", "all": true,
+            "occurrence": 1});
+        let failure = kit.run("preview", request(both)).unwrap_err();
+        assert_eq!(failure.code, ErrorCode::InvalidRequest);
+        let absent = json!({"op": "replace_text", "find": "zz", "with": "c", "all": true});
+        let failure = kit.run("preview", request(absent)).unwrap_err();
+        assert_eq!(failure.code, ErrorCode::NotFound);
+        let single = json!({"op": "replace_text", "find": "aa", "with": "c", "occurrence": 2});
+        let done = kit.run("preview", request(single)).unwrap();
+        assert!(done.get("replaced").is_none() && done["changes"][0].get("count").is_none());
+    }
+    // С адресом меняется только названная строка.
+    let (path, revision) = &files[1];
+    let read = kit.run("read", json!({"path": path})).unwrap();
+    let items = read["items"].as_array().unwrap().iter();
+    let mut lines = items.filter(|item| item["text"] == "aa b aa");
+    let at = lines.next().unwrap()["at"].clone();
+    let edit = json!({"op": "replace_text", "at": at, "find": "aa", "with": "c", "all": true});
+    let request = json!({"path": path, "revision": revision, "edits": [edit]});
+    let done = kit.run("preview", request).unwrap();
+    assert_eq!(done["replaced"], 2);
+    assert_eq!(done["changes"][0]["after"], "c b c");
+}
+
+#[test]
+fn thousands_of_replacements_are_counted_and_fast() {
+    let kit = Kit::new("many");
+    let path = kit.path("in/many.md");
+    std::fs::write(&path, "раз, раз\r\n".repeat(20_000)).unwrap();
+    let known = kit.run("inspect", json!({"path": path})).unwrap();
+    let edit = json!({"op": "replace_text", "find": "раз", "with": "два", "all": true});
+    let output = kit.path("out/many.md");
+    let start = std::time::Instant::now();
+    let request = json!({"path": path, "revision": known["revision"], "edits": [edit],
+        "output": output});
+    let done = kit.run("apply", request).unwrap();
+    assert!(start.elapsed().as_secs() < 10, "{:?}", start.elapsed());
+    assert_eq!(done["replaced"], 40_000);
+    assert_eq!(done["changes_truncated"], true);
+    let text = std::fs::read_to_string(&output).unwrap();
+    assert_eq!(text, "два, два\r\n".repeat(20_000));
+}

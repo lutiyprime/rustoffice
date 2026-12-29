@@ -189,6 +189,8 @@ record! {
         changes: Vec<Change> = "что изменят операции", "what the operations change";
         consequences: Vec<Change> = "что изменится вслед за ними", "what changes as a result";
         changes_truncated: bool = "перечень показан не полностью", "the list is incomplete";
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        replaced: Option<usize> = "сколько вхождений заменил replace_text с all", "occurrences replaced by replace_text with all";
         warnings: Vec<String> = "", "";
         checked: Vec<Checked> = "проверенные ожидания", "checked expectations";
     }
@@ -204,6 +206,8 @@ record! {
         changes: Vec<Change> = "выполненные правки", "applied changes";
         consequences: Vec<Change> = "что изменилось вслед за ними", "what changed as a result";
         changes_truncated: bool = "перечень показан не полностью", "the list is incomplete";
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        replaced: Option<usize> = "сколько вхождений заменил replace_text с all", "occurrences replaced by replace_text with all";
         warnings: Vec<String> = "", "";
         checked: Vec<Checked> = "проверенные ожидания", "checked expectations";
     }
@@ -429,6 +433,8 @@ record! {
         outputs: Vec<String> = "новые файлы", "new files";
         #[serde(skip_serializing_if = "Option::is_none")]
         changes: Option<usize> = "сколько изменений в копии, не больше 50", "how many changes the copy has, at most 50";
+        #[serde(skip_serializing_if = "Option::is_none")]
+        replaced: Option<usize> = "сколько вхождений заменил replace_text с all", "occurrences replaced by replace_text with all";
         #[serde(skip_serializing_if = "Vec::is_empty")]
         warnings: Vec<String> = "", "";
         #[serde(skip_serializing_if = "Option::is_none")]
@@ -444,6 +450,7 @@ impl FolderItem {
             size: None,
             outputs: Vec::new(),
             changes: None,
+            replaced: None,
             warnings: Vec::new(),
             error: None,
         }
@@ -515,6 +522,8 @@ record! {
         changes: Vec<Change> = "что изменят операции", "what the operations change";
         consequences: Vec<Change> = "что изменится вслед за ними", "what changes as a result";
         changes_truncated: bool = "перечень показан не полностью", "the list is incomplete";
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        replaced: Option<usize> = "сколько вхождений заменил replace_text с all", "occurrences replaced by replace_text with all";
         warnings: Vec<String> = "", "";
         checked: Vec<Checked> = "проверенные ожидания", "checked expectations";
     }

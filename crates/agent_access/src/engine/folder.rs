@@ -155,6 +155,7 @@ impl Engine {
                 };
                 let done = self.apply(&own, scope, call)?;
                 item.changes = Some(done.changes.len());
+                item.replaced = done.replaced;
                 item.outputs = vec![done.path];
                 item.warnings = done.warnings;
             }

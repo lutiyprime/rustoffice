@@ -224,7 +224,7 @@ pub enum Restriction {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "op", rename_all = "snake_case", deny_unknown_fields)]
 pub enum Edit {
-    /// Заменяет одно вхождение текста.
+    /// Заменяет одно вхождение текста, а с `all` - все.
     ReplaceText {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         at: Option<String>,
@@ -232,6 +232,8 @@ pub enum Edit {
         with: String,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         occurrence: Option<usize>,
+        #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+        all: bool,
     },
     /// Заменяет весь текст объекта.
     SetText {

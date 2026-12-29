@@ -10,7 +10,7 @@ use ro_writer::{
 };
 use serde_json::{Map, json};
 
-use super::{choose, message, occurrences, unsuitable};
+use super::{choose, choose_all, message, occurrences, unsuitable};
 use crate::scratch::Scratch;
 use crate::surface::Surface;
 use crate::{
@@ -445,7 +445,14 @@ impl Surface for Document {
                 find,
                 with,
                 occurrence,
-            } => replace(scratch, at.as_deref(), find, with, *occurrence),
+                all,
+            } => {
+                let found = search(scratch.model(), at.as_deref(), find)?;
+                match all {
+                    true => replace_all(scratch, &found, with, *occurrence),
+                    false => replace(scratch, &found, with, *occurrence),
+                }
+            }
             Edit::SetText { at, text } => {
                 let id = single(scratch.model(), at)?;
                 change(scratch, id, |document| {
@@ -813,26 +820,62 @@ pub(super) fn whole(
     Ok(changed.collect())
 }
 
-fn replace(
-    scratch: &mut Scratch<Document>,
-    at: Option<&str>,
-    find: &str,
-    with: &str,
-    occurrence: Option<usize>,
-) -> Result<Vec<Change>, CommandError> {
-    let document = scratch.model();
+type Found = (ParagraphId, Range<usize>);
+
+/// Вхождения текста по порядку абзацев.
+fn search(document: &Document, at: Option<&str>, find: &str) -> Result<Vec<Found>, CommandError> {
     let range = match at {
         Some(at) => span(document, at)?,
         None => 0..document.paragraphs().len(),
     };
-    let found: Vec<(ParagraphId, Range<usize>)> = document.paragraphs()[range]
-        .iter()
-        .flat_map(|paragraph| {
-            let places = found(paragraph, find);
-            places.into_iter().map(|range| (paragraph.id, range))
-        })
-        .collect();
-    let (id, range) = choose(&found, occurrence, |(id, _)| id.to_string())?;
+    let paragraphs = document.paragraphs()[range].iter();
+    let places = paragraphs.flat_map(|paragraph| {
+        let places = found(paragraph, find);
+        places.into_iter().map(|range| (paragraph.id, range))
+    });
+    Ok(places.collect())
+}
+
+/// Каждый абзац меняется с конца: места впереди не сдвигаются, а новый текст
+/// повторно не просматривается.
+fn replace_all(
+    scratch: &mut Scratch<Document>,
+    found: &[Found],
+    with: &str,
+    occurrence: Option<usize>,
+) -> Result<Vec<Change>, CommandError> {
+    choose_all(found, occurrence)?;
+    let with = single_line(with)?;
+    let mut output = Vec::new();
+    for places in found.chunk_by(|left, right| left.0 == right.0) {
+        let id = places[0].0;
+        let text = |document: &Document| {
+            let paragraph = document.paragraph(id);
+            paragraph.map(Paragraph::current_text).unwrap_or_default()
+        };
+        let before = text(scratch.model());
+        for (_, range) in places.iter().rev() {
+            let edit = scratch.model().replace_range(id, range.clone(), with);
+            scratch.commit(edit.map_err(|e| message(&e))?)?;
+        }
+        output.push(Change {
+            at: id.to_string(),
+            before,
+            after: text(scratch.model()),
+            count: Some(places.len()),
+            ..Change::default()
+        });
+    }
+    Ok(output)
+}
+
+fn replace(
+    scratch: &mut Scratch<Document>,
+    found: &[Found],
+    with: &str,
+    occurrence: Option<usize>,
+) -> Result<Vec<Change>, CommandError> {
+    let (id, range) = choose(found, occurrence, |(id, _)| id.to_string())?;
     let with = single_line(with)?;
     change(scratch, id, |document| {
         document

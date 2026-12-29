@@ -353,8 +353,14 @@ fn module(item: &Item) -> String {
     format!("{}  {text}", item.at)
 }
 
+fn replaced(count: Option<usize>, language: Language) -> String {
+    let line = |count| tr!(language, "Замен: {count}\n", "Replacements: {count}\n");
+    count.map(line).unwrap_or_default()
+}
+
 fn preview(result: &PreviewResult, language: Language) -> String {
-    changes(&result.changes, language.pick("Изменения", "Changes"))
+    replaced(result.replaced, language)
+        + &changes(&result.changes, language.pick("Изменения", "Changes"))
         + &changes(
             &result.consequences,
             language.pick("Следствия", "Consequences"),
@@ -375,6 +381,7 @@ fn apply(result: &ApplyResult, language: Language) -> String {
         tr!(language, "Записано: {path}\n", "Written: {path}\n")
     };
     head + &tr!(language, "Ревизия: {revision}\n", "Revision: {revision}\n")
+        + &replaced(result.replaced, language)
         + &changes(&result.changes, language.pick("Изменения", "Changes"))
         + &changes(
             &result.consequences,

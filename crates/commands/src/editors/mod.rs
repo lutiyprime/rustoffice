@@ -80,10 +80,7 @@ fn choose<T: Clone>(
 ) -> Result<T, CommandError> {
     let count = found.len();
     if count == 0 {
-        return Err(CommandError::new(
-            ErrorCode::NotFound,
-            &Phrase::new("текст не найден", "the text was not found"),
-        ));
+        return Err(not_found());
     }
     match occurrence {
         Some(number) => number
@@ -112,6 +109,27 @@ fn choose<T: Clone>(
             }))
         }
     }
+}
+
+/// Все вхождения сразу. Вместе с номером запрос противоречит сам себе.
+fn choose_all<T>(found: &[T], occurrence: Option<usize>) -> Result<(), CommandError> {
+    if occurrence.is_some() {
+        return Err(CommandError::invalid(&Phrase::new(
+            "укажите что-то одно: all или occurrence",
+            "specify either all or occurrence",
+        )));
+    }
+    match found.is_empty() {
+        true => Err(not_found()),
+        false => Ok(()),
+    }
+}
+
+fn not_found() -> CommandError {
+    CommandError::new(
+        ErrorCode::NotFound,
+        &Phrase::new("текст не найден", "the text was not found"),
+    )
 }
 
 fn occurrences(text: &str, needle: &str) -> Vec<Range<usize>> {

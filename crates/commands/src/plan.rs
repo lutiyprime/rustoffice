@@ -172,6 +172,13 @@ impl Plan {
         }
     }
 
+    /// Сколько вхождений заменят операции с `all`. Список изменений в ответе
+    /// могут сократить, поэтому итог считается отдельно.
+    pub fn replaced(&self) -> Option<usize> {
+        let counts = self.changes.iter().filter_map(|change| change.count);
+        counts.reduce(|total, count| total + count)
+    }
+
     /// Можно ли применить план: это тот же документ, и он не менялся.
     pub fn fits(&self, document: &OpenDocument) -> bool {
         self.document == document.id() && self.revision == document.revision()

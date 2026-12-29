@@ -12,7 +12,7 @@ use ro_slides::{
 use serde_json::{Map, json};
 
 use super::look::{self, emu, points};
-use super::{choose, message, occurrences, on_off, unsuitable};
+use super::{choose, choose_all, message, occurrences, on_off, unsuitable};
 use crate::scratch::Scratch;
 use crate::surface::Surface;
 use crate::{
@@ -356,8 +356,12 @@ impl Surface for Presentation {
                 find,
                 with,
                 occurrence,
+                all,
             } => {
                 let found = search(scratch.model(), at.as_deref(), find)?;
+                if *all {
+                    return replace_all(scratch, &found, with, *occurrence);
+                }
                 let found = choose(&found, *occurrence, |found| address::name(found.place))?;
                 changed(scratch, found.place, |deck| {
                     deck.replace_text(found.place, found.paragraph, found.range.clone(), with)
@@ -518,6 +522,40 @@ fn search(deck: &Presentation, at: Option<&str>, find: &str) -> Result<Vec<Found
                 }));
             }
         }
+    }
+    Ok(output)
+}
+
+/// Каждая надпись меняется с конца: места впереди не сдвигаются, а новый текст
+/// повторно не просматривается.
+fn replace_all(
+    scratch: &mut Scratch<Presentation>,
+    found: &[Found],
+    with: &str,
+    occurrence: Option<usize>,
+) -> Result<Vec<Change>, CommandError> {
+    choose_all(found, occurrence)?;
+    let mut output = Vec::new();
+    for places in found.chunk_by(|left, right| left.place == right.place) {
+        let place = places[0].place;
+        let mut before = None;
+        let mut after = String::new();
+        for found in places.iter().rev() {
+            let done = changed(scratch, place, |deck| {
+                deck.replace_text(place, found.paragraph, found.range.clone(), with)
+            })?;
+            for change in done {
+                before.get_or_insert(change.before);
+                after = change.after;
+            }
+        }
+        output.push(Change {
+            at: address::name(place),
+            before: before.unwrap_or_default(),
+            after,
+            count: Some(places.len()),
+            ..Change::default()
+        });
     }
     Ok(output)
 }

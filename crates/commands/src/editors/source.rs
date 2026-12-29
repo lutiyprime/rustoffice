@@ -4,15 +4,15 @@
 use std::ops::Range;
 
 use ro_documents::DocumentKind;
-use ro_i18n::Language;
+use ro_i18n::{Language, Phrase};
 use ro_markdown::BlockKind;
-use ro_source::{Source, Syntax};
+use ro_source::{Source, SourceTransaction, Syntax};
 use serde_json::Map;
 
 mod table;
 pub(crate) use table::accepts as is_table_edit;
 
-use super::{choose, latex, message, occurrences, on_off, parse_span, unsuitable};
+use super::{choose, choose_all, latex, message, occurrences, on_off, parse_span, unsuitable};
 use crate::scratch::Scratch;
 use crate::surface::Surface;
 use crate::{Change, CommandError, Edit, Item, Overview};
@@ -177,6 +177,7 @@ impl Surface for Source {
                 find,
                 with,
                 occurrence,
+                all,
             } => {
                 let text = source.text();
                 let area = match at {
@@ -185,6 +186,12 @@ impl Surface for Source {
                     None => 0..text.len(),
                 };
                 let found = occurrences(&text[area.clone()], find);
+                if *all {
+                    choose_all(&found, *occurrence)?;
+                    let place = |own: Range<usize>| area.start + own.start..area.start + own.end;
+                    let found: Vec<_> = found.into_iter().map(place).collect();
+                    return replace_all(scratch, &found, with);
+                }
                 let line =
                     |range: &Range<usize>| source.line_of(area.start + range.start).to_string();
                 let found = choose(&found, *occurrence, line)?;
@@ -287,6 +294,77 @@ impl Surface for Source {
             }
         }
     }
+}
+
+/// Столько замен еще удобно хранить по одной: при совместной правке они не
+/// задевают текст между собой. Больше - одной заменой, иначе каждая сдвигала бы
+/// весь остаток текста.
+const SEPARATE: usize = 1000;
+
+/// Заменяет все места сразу. Изменения собраны по строкам, адреса и прежний
+/// текст относятся к исходнику.
+fn replace_all(
+    scratch: &mut Scratch<Source>,
+    found: &[Range<usize>],
+    with: &str,
+) -> Result<Vec<Change>, CommandError> {
+    let source = scratch.model();
+    let text = source.text();
+    // Переводы строк в новом тексте такие же, как в исходнике.
+    let single: Vec<_> = found
+        .iter()
+        .rev()
+        .flat_map(|range| source.replace(range.clone(), with).operations)
+        .collect();
+    let with = single.first().map_or("", |own| own.with.as_str());
+    let whole = |area: Range<usize>, places: &[Range<usize>]| {
+        let mut output = String::new();
+        let mut from = area.start;
+        for range in places {
+            output.push_str(&text[from..range.start]);
+            output.push_str(with);
+            from = range.end;
+        }
+        output.push_str(&text[from..area.end]);
+        output
+    };
+    let mut changes: Vec<Change> = Vec::new();
+    let (mut at, mut line) = (0, 1);
+    let mut rest = found;
+    while let Some(first) = rest.first() {
+        let start = text[..first.start].rfind('\n').map_or(0, |at| at + 1);
+        // Искомый текст может занимать несколько строк.
+        let line_end = |from: usize| text[from..].find('\n').map_or(text.len(), |at| from + at);
+        let (mut count, mut end) = (1, line_end(first.end));
+        while let Some(next) = rest.get(count).filter(|next| next.start <= end) {
+            end = end.max(line_end(next.end));
+            count += 1;
+        }
+        let (places, others) = rest.split_at(count);
+        line += text[at..start].matches('\n').count();
+        at = start;
+        changes.push(Change {
+            at: line.to_string(),
+            before: text[start..end].trim_end_matches('\r').to_owned(),
+            after: whole(start..end, places).trim_end_matches('\r').to_owned(),
+            count: Some(count),
+            ..Change::default()
+        });
+        rest = others;
+    }
+    let (Some(first), Some(last)) = (found.first(), found.last()) else {
+        return Ok(changes);
+    };
+    let operations = match found.len() > SEPARATE {
+        true => vec![ro_source::Operation {
+            range: first.start..last.end,
+            with: whole(first.start..last.end, found),
+        }],
+        false => single,
+    };
+    let label = Phrase::new("Замена", "Replace");
+    scratch.commit(SourceTransaction::new(label, operations))?;
+    Ok(changes)
 }
 
 fn replace(

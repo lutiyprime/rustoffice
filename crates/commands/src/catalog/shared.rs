@@ -32,8 +32,8 @@ pub(super) const OPERATIONS: &[OperationInfo] = &[
         name: "replace_text",
         kinds: &[Writer, Slides, Markdown, Latex],
         about: Phrase::new(
-            "Заменяет одно вхождение текста и сохраняет его оформление. Если вхождений несколько, нужен at или occurrence.",
-            "Replaces one occurrence of text and keeps its formatting. Several occurrences need at or occurrence.",
+            "Заменяет одно вхождение текста и сохраняет его оформление. Если вхождений несколько, нужен at или occurrence. С all заменяет все вхождения, а вместе с at - все внутри этого адреса.",
+            "Replaces one occurrence of text and keeps its formatting. Several occurrences need at or occurrence. With all it replaces every occurrence, together with at every one inside that address.",
         ),
         fields: &[
             WHERE,
@@ -51,6 +51,13 @@ pub(super) const OPERATIONS: &[OperationInfo] = &[
                 false,
                 "номер вхождения с единицы",
                 "occurrence number starting from 1",
+            ),
+            field(
+                "all",
+                FieldType::Flag,
+                false,
+                "заменить все вхождения, occurrence при этом не указывают. Число замен вернется в replaced",
+                "replace every occurrence, do not combine with occurrence. The number of replacements is returned in replaced",
             ),
         ],
         example: Phrase::new(

@@ -33,6 +33,7 @@ struct Prepared {
     changes: Vec<Change>,
     consequences: Vec<Change>,
     is_truncated: bool,
+    replaced: Option<usize>,
     warnings: Vec<String>,
     checked: Vec<Checked>,
 }
@@ -60,6 +61,7 @@ impl Engine {
             changes: prepared.changes,
             consequences: prepared.consequences,
             changes_truncated: prepared.is_truncated,
+            replaced: prepared.replaced,
             warnings: prepared.warnings,
             checked: prepared.checked,
         })
@@ -112,6 +114,7 @@ impl Engine {
             changes: prepared.changes,
             consequences: prepared.consequences,
             changes_truncated: prepared.is_truncated,
+            replaced: prepared.replaced,
             warnings,
             checked: prepared.checked,
         })
@@ -152,6 +155,7 @@ impl Engine {
             changes: Vec::new(),
             consequences: Vec::new(),
             changes_truncated: false,
+            replaced: None,
             warnings: warnings(&copy, scope.language),
             checked,
         }))
@@ -218,6 +222,7 @@ impl Engine {
         recognize(&document, &bytes, &mut edits, call, scope.language)?;
         let is_signed = document.traits().is_signed;
         let planned = plan(&document, &edits, LABEL, scope.language)?;
+        let replaced = planned.replaced();
         let (mut changes, mut consequences) =
             (planned.changes.clone(), planned.consequences.clone());
         planned.apply(&mut document)?;
@@ -249,6 +254,7 @@ impl Engine {
             changes,
             consequences,
             is_truncated,
+            replaced,
             warnings,
             checked: check(&copy, request.expect.as_deref(), scope)?,
         })

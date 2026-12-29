@@ -72,6 +72,10 @@ pub struct Change {
     pub rect: Option<[f64; 4]>,
     pub before: String,
     pub after: String,
+    /// Сколько вхождений заменено в этом объекте операцией `replace_text` с
+    /// `all`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub count: Option<usize>,
     /// Что в этой правке стоит проверить человеку.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub doubts: Vec<String>,
