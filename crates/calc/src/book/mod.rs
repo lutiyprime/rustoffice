@@ -1,6 +1,7 @@
 //! Книга: ячейки, имена, таблицы и пересчёт.
 
 mod cells;
+mod cycles;
 mod display;
 mod error;
 mod fields;

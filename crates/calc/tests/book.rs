@@ -430,6 +430,66 @@ fn unknown_functions_without_saved_values_are_unsupported() {
 }
 
 #[test]
+fn saved_cycles_are_found_on_loading() {
+    let mut f = Fixture::new();
+    load(&mut f, "A1", "=B1+1", Some(0.0));
+    load(&mut f, "B1", "=SUM(C1:C3)", Some(5.0));
+    load(&mut f, "C2", "=A1", Some(0.0));
+    load(&mut f, "D1", "=D1+1", Some(0.0));
+    // Свой адрес читают и формулы без цикла.
+    load(&mut f, "E1", "=ROW(E1)", Some(1.0));
+    load(&mut f, "F1", "=E1+1", Some(2.0));
+    let mut ring = f.book.clone();
+    let mut found = f.book.complete_loaded().circular;
+    found.sort_unstable();
+    let known = ["A1", "D1", "B1", "C2"].map(|address| f.at(address));
+    assert_eq!(found.len(), known.len());
+    assert!(known.iter().all(|key| found.contains(key)));
+    // Число из файла остается на виду.
+    assert_eq!(f.number("B1"), 5.0);
+    assert_eq!(f.state("B1"), CalculationState::Circular);
+    for address in ["E1", "F1"] {
+        assert_eq!(f.state(address), CalculationState::Current, "{address}");
+    }
+    ring.settings.iterate = true;
+    assert!(ring.complete_loaded().circular.is_empty());
+    assert_eq!(ring.view(f.at("A1")).state, CalculationState::Current);
+}
+
+/// Цепочка и нарастающие итоги: каждую ячейку нужно посетить один раз.
+#[test]
+fn large_books_without_cycles_load_quickly() {
+    const ROWS: u32 = 20_000;
+    let mut f = Fixture::new();
+    for row in 2..=ROWS {
+        let before = row - 1;
+        load(
+            &mut f,
+            &format!("A{row}"),
+            &format!("=A{before}+1"),
+            Some(1.0),
+        );
+        load(
+            &mut f,
+            &format!("B{row}"),
+            &format!("=SUM(A$1:A{row})"),
+            Some(1.0),
+        );
+        load(
+            &mut f,
+            &format!("C{row}"),
+            &format!("=SUM(C$1:C{before})"),
+            Some(1.0),
+        );
+    }
+    let start = std::time::Instant::now();
+    let done = f.book.complete_loaded();
+    assert!(done.evaluated.is_empty() && done.circular.is_empty());
+    let spent = start.elapsed();
+    assert!(spent.as_secs() < 5, "{spent:?}");
+}
+
+#[test]
 fn table_references_follow_columns() {
     let mut f = Fixture::new();
     for (address, text) in [

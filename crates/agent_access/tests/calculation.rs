@@ -90,3 +90,45 @@ fn unknown_functions_are_named_when_there_is_no_saved_value() {
         "{doubts:?}"
     );
 }
+
+#[test]
+fn cycles_are_warned_about_and_survive_reopening() {
+    let kit = Kit::new("cycles");
+    let path = book(&kit, "plain.xlsx", UNCOUNTED, "");
+    let known = kit.run("inspect", json!({"path": path})).unwrap();
+    let output = kit.path("out/cycle.xlsx");
+    let edits = json!([{"op": "set_cells", "at": "Data!A1", "values": [["=B1+1", "=A1+1"]]}]);
+    let request = json!({"path": path, "revision": known["revision"], "edits": edits,
+        "output": output, "key": "cycle"});
+    let named = |answer: &Value| {
+        let list = warnings(answer);
+        let found = list.iter().find(|own| own.contains("циклические ссылки"));
+        let found = found.unwrap_or_else(|| panic!("{list:?}"));
+        assert!(
+            found.contains("Data!A1") && found.contains("Data!B1"),
+            "{found}"
+        );
+    };
+    named(&kit.run("preview", request.clone()).unwrap());
+    named(&kit.run("apply", request.clone()).unwrap());
+    // Повтор с тем же ключом тоже предупреждает.
+    named(&kit.run("apply", request).unwrap());
+    let (item, doubts) = cell(&kit, &output, "Data!A1");
+    assert_eq!(item["calculation_state"], "circular");
+    assert_eq!(doubts.len(), 1);
+    named(&kit.run("verify", json!({"path": output})).unwrap());
+}
+
+#[test]
+fn allowed_iterations_are_not_an_error() {
+    let kit = Kit::new("iterations");
+    let rows = "<row r=\"1\"><c r=\"A1\"><f>A1/2+1</f><v>2</v></c></row>";
+    let path = book(&kit, "iterate.xlsx", rows, "<calcPr iterate=\"1\"/>");
+    let (item, doubts) = cell(&kit, &path, "Data!A1");
+    assert_eq!(item["calculation_state"], "current");
+    assert!(doubts.is_empty(), "{doubts:?}");
+    let path = book(&kit, "strict.xlsx", rows, "");
+    let (item, _) = cell(&kit, &path, "Data!A1");
+    assert_eq!(item["calculation_state"], "circular");
+    assert_eq!(item["value"], json!(2.0));
+}

@@ -59,8 +59,8 @@ impl Book {
     }
 
     /// Готовит к показу книгу, прочитанную из файла. Формулы без сохраненного
-    /// значения вычисляются, а в ручном режиме отмечаются устаревшими. Остальные
-    /// сохраненные значения не меняются.
+    /// значения вычисляются, а в ручном режиме отмечаются устаревшими. Циклы
+    /// получают свое состояние. Остальные сохраненные значения не меняются.
     pub fn complete_loaded(&mut self) -> Recalculation {
         let missing: Vec<CellKey> = self
             .formula_keys()
@@ -89,7 +89,32 @@ impl Book {
                 }
             }
         }
+        self.mark_loaded_cycles(&mut report);
         report
+    }
+
+    /// Отмечает циклы среди сохраненных значений. Расчет идет на копии: сами
+    /// значения остаются такими, как в файле.
+    fn mark_loaded_cycles(&mut self, report: &mut Recalculation) {
+        if self.settings.iterate {
+            return;
+        }
+        let mut suspected = self.suspected_cycles();
+        suspected.retain(|key| {
+            let record = self.record(*key);
+            record.is_some_and(|record| record.state != CalculationState::Circular)
+        });
+        if suspected.is_empty() {
+            return;
+        }
+        for key in self.clone().run(suspected).circular {
+            if let Some(record) = self.record_mut(key)
+                && record.state != CalculationState::Circular
+            {
+                record.state = CalculationState::Circular;
+                report.circular.push(key);
+            }
+        }
     }
 
     fn formula_keys(&self) -> Vec<CellKey> {
