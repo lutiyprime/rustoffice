@@ -47,11 +47,9 @@ fn describe(document: &Document, paragraph: &Paragraph, language: Language) -> I
     let style = document.style_of(paragraph);
     let look = document.paragraph_format(paragraph);
     let own = &paragraph.format;
-    let mode = |value: Option<i32>, auto: Option<bool>| match (value, auto) {
-        (_, Some(true)) => Some("auto"),
-        (None, None) => Some("inherit"),
-        _ => None,
-    };
+    // Наследование не называем: оно у большинства абзацев и заняло бы треть
+    // ответа. О нем говорит отсутствие и числа, и режима.
+    let mode = |auto: Option<bool>| (auto == Some(true)).then_some("auto");
     let mut item = Item::new(
         paragraph.id.to_string(),
         "paragraph",
@@ -70,8 +68,8 @@ fn describe(document: &Document, paragraph: &Paragraph, language: Language) -> I
         "list_level",
         paragraph.list.as_ref().map(|mark| mark.level + 1),
     )
-    .maybe("before_mode", mode(own.space_before, own.auto_before))
-    .maybe("after_mode", mode(own.space_after, own.auto_after))
+    .maybe("before_mode", mode(own.auto_before))
+    .maybe("after_mode", mode(own.auto_after))
     .maybe(
         "before",
         own.space_before

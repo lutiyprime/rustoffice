@@ -275,3 +275,22 @@ fn every_address_example_works() {
         }
     }
 }
+
+#[test]
+fn inherited_spacing_is_not_repeated_for_every_paragraph() {
+    let kit = Kit::new("spacing");
+    let path = source(&kit, "docx");
+    let plain = kit.run("read", json!({"path": path})).unwrap();
+    assert!(!plain.to_string().contains("_mode"), "{plain}");
+    let edits = json!([
+        {"op": "format", "at": "p1", "layout": "before", "layout_value": "auto"},
+        {"op": "format", "at": "p1", "layout": "after", "layout_value": "6"},
+    ]);
+    let request = change(&kit, "docx", "out/spacing.docx", edits);
+    let done = kit.run("apply", request).unwrap();
+    let after = kit.run("read", json!({"path": done["path"]})).unwrap();
+    let first = &after["items"][0];
+    assert_eq!(first["before_mode"], "auto");
+    assert_eq!(first["after"], json!(6.0));
+    assert!(first.get("after_mode").is_none() && first.get("before").is_none());
+}

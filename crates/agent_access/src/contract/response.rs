@@ -126,7 +126,7 @@ record! {
     pub struct ReadResult {
         path: String = "", "";
         revision: String = "", "";
-        items: Vec<Map<String, Value>> = "части документа с адресами", "addressed parts of the document";
+        items: Vec<Map<String, Value>> = "части документа с адресами. Если у абзаца DOCX нет ни before, ни before_mode, интервал наследуется от стиля. То же с after", "addressed parts of the document. A DOCX paragraph with neither before nor before_mode inherits the spacing from its style. The same goes for after";
         truncated: bool = "есть продолжение", "there is more";
         #[serde(skip_serializing_if = "Option::is_none")]
         next_cursor: Option<String> = "передать в cursor", "pass it as cursor";
