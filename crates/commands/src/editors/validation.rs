@@ -36,7 +36,7 @@ pub(super) fn set(
             "items and arrow belong to a list only",
         ));
     }
-    let criterion = criterion(edit, book, language)?;
+    let criterion = criterion(edit, book, scratch.formulas(language))?;
     let on_error = edit.on_error.unwrap_or_default();
     let own = Validation {
         skips_blank: edit.allow_blank.unwrap_or(true),

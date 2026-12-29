@@ -58,7 +58,9 @@ pub(super) fn set(
         None => ConditionalRule::new(vec![range], Condition::Repeated { is_unique: false }),
     };
     match (edit.when, &known) {
-        (Some(when), _) => rule.condition = condition(when, edit, book, language)?,
+        (Some(when), _) => {
+            rule.condition = condition(when, edit, book, scratch.formulas(language))?
+        }
         (None, None) => {
             return Err(invalid(
                 "для нового правила укажите when",

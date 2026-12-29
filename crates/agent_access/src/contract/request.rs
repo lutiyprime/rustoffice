@@ -38,7 +38,7 @@ record! {
         fields: Option<Vec<String>> = "нужные поля элементов, at возвращается всегда", "item fields to return, at is always included";
         revision: Option<String> = "ожидаемая ревизия", "expected revision";
         cursor: Option<String> = "next_cursor прошлого ответа", "next_cursor of the last response";
-        max_bytes: Option<usize> = "предел порции в байтах, от 1024 до 1048576, обычно 32768", "page limit in bytes, 1024 to 1048576, 32768 by default";
+        max_bytes: Option<usize> = "предел в байтах, 1024-1048576, обычно 32768", "page limit in bytes, 1024 to 1048576, 32768 by default";
         language: Option<String> = "ru или en", "ru or en";
     }
 }
@@ -52,7 +52,7 @@ record! {
         at: Option<String> = "где искать, по умолчанию во всём документе", "where to look, the whole document by default";
         revision: Option<String> = "ожидаемая ревизия", "expected revision";
         cursor: Option<String> = "next_cursor прошлого ответа", "next_cursor of the last response";
-        max_bytes: Option<usize> = "предел порции в байтах, от 1024 до 1048576, обычно 32768", "page limit in bytes, 1024 to 1048576, 32768 by default";
+        max_bytes: Option<usize> = "предел в байтах, 1024-1048576, обычно 32768", "page limit in bytes, 1024 to 1048576, 32768 by default";
         language: Option<String> = "ru или en", "ru or en";
     }
 }
@@ -78,13 +78,15 @@ record! {
     pub struct ChangeRequest {
         schema: Option<String> = "версия контракта из capabilities", "contract version from capabilities";
         path: Option<String> = "исходный документ, не меняется", "source document, never modified";
-        new: Option<String> = "вместо path: writer, sheets, slides, markdown или шаблон из capabilities", "instead of path: writer, sheets, slides, markdown or a template from capabilities";
+        new: Option<String> = "вместо path: writer, sheets, slides, markdown или шаблон", "instead of path: writer, sheets, slides, markdown or a template";
         revision: Option<String> = "ревизия исходника из inspect, обязательна вместе с path", "source revision from inspect, required with path";
         edits: Vec<Edit> = "операции по порядку, применяются вместе или никак", "operations in order, applied together or not at all";
         output: Option<String> = "путь новой копии, нужен для apply", "path of the new copy, needed for apply";
         key: Option<String> = "ключ операции: повтор с ним не создаёт вторую копию", "operation key: repeating it never creates a second copy";
         before: Option<Vec<String>> = "что должно быть в исходнике, вид адрес=значение", "what the source must contain, written as address=value";
-        expect: Option<Vec<String>> = "ожидаемые значения в формате адрес=значение, проверяются и при повторе", "expected results as address=value, also checked on retry";
+        expect: Option<Vec<String>> = "ожидания вида адрес=значение, проверяются и при повторе", "expected results as address=value, also checked on retry";
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        formula_language: Option<String> = "ru или en", "ru or en";
         language: Option<String> = "ru или en", "ru or en";
     }
 }
@@ -107,7 +109,7 @@ record! {
         after: Option<Vec<String>> = "задания выше по списку, без которых это пропускается", "earlier items this one depends on";
         values: Option<BTreeMap<String, SourceValue>> = "метки в тексте операций, например {итог}, и откуда взять их значение", "marks in operation text, such as {total}, and where their values come from";
         path: Option<String> = "исходный документ, не меняется", "source document, never modified";
-        new: Option<String> = "вместо path: writer, sheets, slides, markdown или шаблон из capabilities", "instead of path: writer, sheets, slides, markdown or a template from capabilities";
+        new: Option<String> = "вместо path: writer, sheets, slides, markdown или шаблон", "instead of path: writer, sheets, slides, markdown or a template";
         revision: Option<String> = "ревизия исходника", "source revision";
         edits: Vec<Edit> = "операции по порядку", "operations in order";
         output: Option<String> = "путь новой копии", "path of the new copy";
@@ -123,6 +125,8 @@ record! {
     pub struct BatchRequest {
         schema: Option<String> = "версия контракта из capabilities", "contract version from capabilities";
         items: Vec<BatchItem> = "задания, выполняются по порядку", "items, executed in order";
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        formula_language: Option<String> = "ru или en", "ru or en";
         language: Option<String> = "ru или en", "ru or en";
     }
 }
@@ -211,6 +215,8 @@ record! {
         output: Option<String> = "папка для новых файлов с теми же именами", "folder for the new files, names are kept";
         key: Option<String> = "ключ операции для edits", "operation key for edits";
         expect: Option<Vec<String>> = "что проверить в каждой копии, вид адрес=значение", "what to check in every copy, written as address=value";
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        formula_language: Option<String> = "ru или en", "ru or en";
         language: Option<String> = "ru или en", "ru or en";
     }
 }
@@ -234,12 +240,14 @@ record! {
         note: Option<String> = "зачем эта правка, одна фраза для пользователя", "why the edit is needed, one sentence for the user";
         before: Option<Vec<String>> = "что должно быть в документе, вид адрес=значение", "what the document must contain, written as address=value";
         expect: Option<Vec<String>> = "что проверить в результате, вид адрес=значение", "what to check in the result, written as address=value";
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        formula_language: Option<String> = "ru или en", "ru or en";
         language: Option<String> = "ru или en", "ru or en";
     }
 }
 
 impl BatchItem {
-    pub(crate) fn change(&self, language: Option<String>) -> ChangeRequest {
+    pub(crate) fn change(&self, request: &BatchRequest) -> ChangeRequest {
         ChangeRequest {
             schema: None,
             path: self.path.clone(),
@@ -250,7 +258,8 @@ impl BatchItem {
             key: self.key.clone(),
             before: self.before.clone(),
             expect: self.expect.clone(),
-            language,
+            formula_language: request.formula_language.clone(),
+            language: request.language.clone(),
         }
     }
 }

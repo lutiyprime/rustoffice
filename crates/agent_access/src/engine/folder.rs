@@ -150,6 +150,7 @@ impl Engine {
                     // У каждого файла свой ключ: повтор пропустит готовые копии.
                     key: key.map(|key| format!("{key}\n{}", inner.to_string_lossy())),
                     expect: request.expect.clone(),
+                    formula_language: request.formula_language.clone(),
                     language: request.language.clone(),
                     ..ChangeRequest::default()
                 };

@@ -832,10 +832,16 @@ impl<'a> Parser<'a> {
                 return Ok(output);
             }
             if !self.eat(self.locale.list()) {
-                return Err(self.error(
-                    "ожидался разделитель аргументов или закрывающая скобка",
-                    "an argument separator or closing parenthesis is expected",
-                ));
+                return Err(match self.locale {
+                    Language::Russian => self.error(
+                        "ожидалась точка с запятой «;» между аргументами или закрывающая скобка. Запятая в русской записи - десятичный знак",
+                        "a semicolon \";\" between arguments or a closing parenthesis is expected. The comma is the decimal sign in Russian notation",
+                    ),
+                    Language::English => self.error(
+                        "ожидалась запятая «,» между аргументами или закрывающая скобка",
+                        "a comma \",\" between arguments or a closing parenthesis is expected",
+                    ),
+                });
             }
             if output.len() > 255 {
                 return Err(self.error("больше 255 аргументов", "more than 255 arguments"));

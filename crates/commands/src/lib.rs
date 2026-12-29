@@ -20,6 +20,7 @@ mod health;
 mod item;
 mod leftover;
 mod macros;
+mod misread;
 mod pivot;
 mod plan;
 mod print;
@@ -57,10 +58,11 @@ pub use health::{calculation_warnings, warnings};
 pub use item::{Change, Item, Overview};
 pub use leftover::{echoes, leftovers};
 pub use macros::{edit_macros, macros};
+pub use misread::misread_formulas;
 pub use pivot::{
     PivotFields, PivotFunction, PivotLayout, PivotMeasure, PivotSettings, PivotShare, PivotSort,
 };
-pub use plan::{Plan, plan};
+pub use plan::{Plan, plan, plan_formulas};
 pub use print::{Centering, Orientation, PageOrder, PrintEdit};
 pub use relocate::address_in_copy;
 pub use rule::{DatePeriod, RuleEdit, When};

@@ -1,9 +1,10 @@
 //! Правки открытой вкладки: проверка без записи и предложение человеку.
 
-use ro_commands::{Edit, Plan, leftovers, plan, warnings};
+use ro_commands::{Edit, Plan, leftovers, misread_formulas, plan_formulas, warnings};
+use ro_documents::DocumentKind;
 use ro_storage::Fingerprint;
 
-use super::change::{LABEL, addresses, check_schema, shorten};
+use super::change::{LABEL, addresses, check_schema, formula_language, shorten};
 use super::checks::{check, require};
 use super::recognition::recognize;
 use super::source::expect_revision;
@@ -76,6 +77,11 @@ impl Engine {
             edits: request.edits.clone(),
             before: request.before.clone(),
             expect: request.expect.clone(),
+            // Ответ идет на языке окна, а формулы записал агент.
+            formula_language: request
+                .formula_language
+                .clone()
+                .or(request.language.clone()),
             ..ChangeRequest::default()
         };
         let mut draft = self.sketch(tab, &change, scope, call)?;
@@ -117,12 +123,17 @@ impl Engine {
         let mut edits: Vec<Edit> = self.load_inputs(&request.edits, scope, call)?.edits;
         recognize(document, &tab.scans(), &mut edits, call, scope.language)?;
         call.cancel.check()?;
-        let mut ready = plan(document, &edits, LABEL, scope.language)?;
+        let formulas = formula_language(request, scope)?;
+        let check_edits = || plan_formulas(document, &edits, LABEL, scope.language, formulas);
+        let mut ready = check_edits()?;
         // Ожидания относятся к итогу, поэтому правка проходит и на копии.
         let mut copy = document.clone();
-        plan(document, &edits, LABEL, scope.language)?.apply(&mut copy)?;
+        check_edits()?.apply(&mut copy)?;
         ready.keep_draft(&mut copy);
         let mut warnings = warnings(&copy, scope.language);
+        if copy.kind() == DocumentKind::Sheets {
+            warnings.extend(misread_formulas(&edits, formulas, scope.language));
+        }
         warnings.extend(leftovers(&copy, scope.language));
         Ok(Draft {
             plan: ready,

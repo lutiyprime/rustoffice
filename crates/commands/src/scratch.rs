@@ -1,5 +1,6 @@
 //! Черновая копия документа, на которой проверяются правки.
 
+use ro_i18n::Language;
 use ro_session::{Model, Session, Transaction};
 
 use crate::CommandError;
@@ -10,6 +11,8 @@ pub(crate) struct Scratch<M: Model> {
     session: Session<M>,
     pub operations: Vec<M::Operation>,
     pub selection: Option<M::Selection>,
+    /// Язык формул, если он отличается от языка ответа.
+    pub formulas: Option<Language>,
 }
 
 impl<M: Model> Scratch<M>
@@ -21,7 +24,13 @@ where
             session: Session::new(model),
             operations: Vec::new(),
             selection: None,
+            formulas: None,
         }
+    }
+
+    /// Язык, на котором записаны формулы и числа внутри строк.
+    pub fn formulas(&self, language: Language) -> Language {
+        self.formulas.unwrap_or(language)
     }
 
     pub fn model(&self) -> &M {

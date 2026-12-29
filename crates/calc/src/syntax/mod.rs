@@ -4,6 +4,7 @@ mod ast;
 pub(crate) mod field;
 mod function_value;
 mod locale;
+mod misread;
 mod parse;
 mod print;
 mod sheets;
@@ -14,6 +15,7 @@ pub use ast::{
     UnaryOp,
 };
 pub use locale::{FormulaLocale, RefStyle};
+pub use misread::{Misread, misread_number};
 pub use parse::{ParseError, parse};
 pub use print::{PrintStyle, print, quote_sheet};
 pub use sheets::{SheetRemoval, remove_sheet, rename_tables};

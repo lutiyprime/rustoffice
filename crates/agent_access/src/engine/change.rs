@@ -3,10 +3,11 @@
 use std::path::Path;
 
 use ro_commands::{
-    Change, Edit, ErrorCode, SCHEMA_VERSION, address_in_copy, leftovers, plan, warnings,
+    Change, Edit, ErrorCode, SCHEMA_VERSION, address_in_copy, leftovers, misread_formulas,
+    plan_formulas, warnings,
 };
 use ro_documents::{DocumentKind, Foreign, OpenDocument};
-use ro_i18n::{Phrase, tr};
+use ro_i18n::{Language, Phrase, tr};
 use ro_storage::{Fingerprint, StorageError, read, write_copy, write_new};
 
 use super::checks::{check, require};
@@ -221,7 +222,8 @@ impl Engine {
         );
         recognize(&document, &bytes, &mut edits, call, scope.language)?;
         let is_signed = document.traits().is_signed;
-        let planned = plan(&document, &edits, LABEL, scope.language)?;
+        let formulas = formula_language(request, scope)?;
+        let planned = plan_formulas(&document, &edits, LABEL, scope.language, formulas)?;
         let replaced = planned.replaced();
         let (mut changes, mut consequences) =
             (planned.changes.clone(), planned.consequences.clone());
@@ -239,6 +241,9 @@ impl Engine {
         }
         let is_truncated = shorten(&mut changes) | shorten(&mut consequences);
         let mut warnings = warnings(&copy, scope.language);
+        if document.kind() == DocumentKind::Sheets {
+            warnings.extend(misread_formulas(&edits, formulas, scope.language));
+        }
         warnings.extend(leftovers(&document, scope.language));
         warnings.extend(kept.iter().map(|own| own.get(scope.language).to_owned()));
         if is_signed {
@@ -281,6 +286,20 @@ fn write(document: &OpenDocument, extension: &str) -> Result<(Vec<u8>, Vec<Phras
             "an edit is written as .{own}. Use export to create a .{extension} file"
         )
     }))
+}
+
+/// Язык формул в правках. По умолчанию это язык ответа.
+pub(super) fn formula_language(request: &ChangeRequest, scope: Scope) -> Result<Language, Failure> {
+    let Some(tag) = &request.formula_language else {
+        return Ok(scope.language);
+    };
+    let known = Language::ALL.into_iter().find(|own| own.tag() == tag);
+    known.ok_or_else(|| {
+        Failure::invalid(
+            "поле formula_language: ru или en",
+            "field formula_language: ru or en",
+        )
+    })
 }
 
 pub(super) fn parse_kind(text: &str) -> Result<DocumentKind, Failure> {
@@ -349,6 +368,10 @@ fn change_fingerprint(
         &edits,
         target.as_bytes(),
     ];
+    // Без этого поля отпечаток прежний: старые ключи остаются действительны.
+    if let Some(formulas) = &request.formula_language {
+        parts.push(formulas.as_bytes());
+    }
     let pictures: Vec<String> = pictures.iter().map(Fingerprint::to_string).collect();
     parts.extend(pictures.iter().map(String::as_bytes));
     Fingerprint::of_parts(&parts)

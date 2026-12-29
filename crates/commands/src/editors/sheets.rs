@@ -538,7 +538,9 @@ impl Surface for Workbook {
                         .unwrap_or_default()
                 };
                 let before = find(scratch.model());
-                let edit = scratch.model().set_name(name, formula, language);
+                let edit = scratch
+                    .model()
+                    .set_name(name, formula, scratch.formulas(language));
                 scratch.commit(edit.map_err(|e| message(&e))?)?;
                 Ok(vec![Change {
                     at: name.clone(),
@@ -729,6 +731,7 @@ fn set_cells(
                 range.start.column.saturating_add(right as u32),
             );
             let key = CellKey::new(sheet, cell);
+            let formulas = scratch.formulas(language);
             let book = scratch.model();
             let before = summary(book, key, language);
             let edit = match value {
@@ -738,7 +741,7 @@ fn set_cells(
                     book.set_value(key, Value::number(number.as_f64().unwrap_or(f64::NAN)))
                 }
                 serde_json::Value::String(text) if interpret || text.starts_with('=') => {
-                    book.enter(key, text, language).map_err(|e| message(&e))?
+                    book.enter(key, text, formulas).map_err(|e| message(&e))?
                 }
                 serde_json::Value::String(text) => book.set_value(key, Value::text(text)),
                 _ => {

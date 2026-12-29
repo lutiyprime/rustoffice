@@ -50,13 +50,14 @@ fn prepare<M: Surface>(
     model: &M,
     edits: &[Edit],
     label: Phrase,
-    language: Language,
+    (language, formulas): (Language, Language),
     apply: impl Fn(&mut Scratch<M>, &Edit, Language) -> Result<Vec<Change>, CommandError>,
 ) -> Result<Prepare<M>, CommandError>
 where
     M::Error: ro_i18n::Localize,
 {
     let mut scratch = Scratch::new(model.clone());
+    scratch.formulas = Some(formulas);
     let mut changes = Vec::new();
     for (index, edit) in edits.iter().enumerate() {
         let done = crate::details::edit(&mut scratch, edit)
@@ -86,6 +87,18 @@ pub fn plan(
     label: Phrase,
     language: Language,
 ) -> Result<Plan, CommandError> {
+    plan_formulas(document, edits, label, language, language)
+}
+
+/// То же, когда формулы записаны не на языке ответа.
+pub fn plan_formulas(
+    document: &OpenDocument,
+    edits: &[Edit],
+    label: Phrase,
+    language: Language,
+    formulas: Language,
+) -> Result<Plan, CommandError> {
+    let languages = (language, formulas);
     if let Some(reason) = document.read_only() {
         return Err(CommandError::new(ErrorCode::Unsupported, &reason));
     }
@@ -95,7 +108,7 @@ pub fn plan(
         };
         ($opened:expr, $variant:ident, $model:expr) => {{
             let (transaction, changes, consequences) =
-                prepare($model, edits, label, language, Surface::edit)?;
+                prepare($model, edits, label, languages, Surface::edit)?;
             (Prepared::$variant(transaction), changes, consequences)
         }};
     }
@@ -110,7 +123,7 @@ pub fn plan(
                 opened.session.model(),
                 edits,
                 label,
-                language,
+                languages,
                 |scratch, edit, language| match edit {
                     Edit::DuplicatePages { pages } => {
                         crate::editors::duplicate_pages(scratch, &opened.file, pages)

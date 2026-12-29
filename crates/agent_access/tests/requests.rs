@@ -340,3 +340,73 @@ fn empty_office_files_are_unreadable_and_empty_text_is_not() {
         );
     }
 }
+
+#[test]
+fn formulas_have_their_own_language() {
+    let kit = Kit::new("formulas");
+    let preview = |formula: &str, languages: Value| {
+        let edits = json!([{"op": "set_cells", "at": "E1", "values": [[formula]]}]);
+        let mut request = change(&kit, "xlsx", "out/formulas.xlsx", edits);
+        for (name, value) in languages.as_object().unwrap() {
+            request[name] = value.clone();
+        }
+        kit.run("preview", request)
+    };
+    let after = |answer: &Value| answer["changes"][0]["after"].as_str().unwrap().to_owned();
+    let is_warned = |answer: &Value| {
+        let list = answer["warnings"].as_array().unwrap().iter();
+        let mut texts = list.map(|own| own.as_str().unwrap());
+        texts.any(|text| text.contains("formula_language"))
+    };
+    // По умолчанию формула читается на языке ответа, но запятая уже не молчит.
+    let own = preview("=SUM(1,2)", json!({"language": "ru"})).unwrap();
+    assert!(after(&own).ends_with("1,2") && is_warned(&own), "{own}");
+    let english = json!({"language": "ru", "formula_language": "en"});
+    let done = preview("=SUM(1,2)", english.clone()).unwrap();
+    assert!(after(&done).ends_with("→ 3") && !is_warned(&done), "{done}");
+    let russian = json!({"language": "en", "formula_language": "ru"});
+    let done = preview("=СУММ(1,5;2)", russian).unwrap();
+    assert!(after(&done).ends_with("3.5") && !is_warned(&done), "{done}");
+    let usual = preview("=СУММ(1,2)", json!({"language": "ru"})).unwrap();
+    assert!(!is_warned(&usual), "{usual}");
+    // Ошибка разбора называет нужный разделитель.
+    let failure = preview("=СУММ(A1,B1)", json!({"language": "ru"})).unwrap_err();
+    assert!(
+        failure
+            .localize(Language::Russian)
+            .contains("точка с запятой")
+    );
+    let failure = preview("=SUM(A1;B1)", english).unwrap_err();
+    assert!(
+        failure
+            .localize(Language::Russian)
+            .contains("ожидалась запятая")
+    );
+    let failure = preview("=1", json!({"formula_language": "de"})).unwrap_err();
+    assert_eq!(failure.code, ErrorCode::InvalidRequest);
+}
+
+#[test]
+fn rules_and_names_use_the_formula_language_too() {
+    let kit = Kit::new("rules");
+    let edits = json!([
+        {"op": "set_name", "name": "Total", "formula": "=SUM(1,2)"},
+        {"op": "set_cells", "at": "E1", "values": [["=Total*2"]]},
+        {"op": "conditional_format", "at": "A1:B1", "when": "formula",
+            "value": "=OR(A1=1,A1=2)", "fill": "#FFC7CE"},
+        {"op": "set_validation", "at": "A1", "allow": "formula", "value": "=AND(A1>0,A1<9)"},
+    ]);
+    let mut request = change(&kit, "xlsx", "out/rules.xlsx", edits);
+    request["formula_language"] = json!("en");
+    let output = request["output"].clone();
+    let batch = json!({"formula_language": "en", "items": [{
+        "id": "a", "path": request["path"], "revision": request["revision"],
+        "edits": request["edits"], "output": kit.path("out/batch.xlsx")}]});
+    kit.run("apply", request).unwrap();
+    let done = kit.run("batch", batch).unwrap();
+    assert_eq!(done["items"][0]["status"], "done", "{done}");
+    for path in [output, json!(kit.path("out/batch.xlsx"))] {
+        let read = kit.run("read", json!({"path": path, "at": "E1"})).unwrap();
+        assert_eq!(read["items"][0]["value"], json!(6.0));
+    }
+}
