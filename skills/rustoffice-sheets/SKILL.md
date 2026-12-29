@@ -25,7 +25,7 @@ Use absolute paths. Report `access_denied` and never bypass it. Set `language` t
 4. `apply` the same edits with `expect`, `key` and a new `output` path. Never overwrite.
 5. `verify` against `source`. Report path, changes and warnings.
 
-Restart on `conflict`. For uncertain writes retry with the same `key` and check `repeated: true`. Query `capabilities` by `kind`.
+Restart on `conflict`. For uncertain writes retry with the same `key` and check `repeated: true`. Query `capabilities` with `kind` and `ops`.
 
 Use `export` for a new PDF or PNG, `snapshot` for a `page` image, `folder` for batches, `tabs` and `propose` for open documents.
 
@@ -45,7 +45,7 @@ Use `export` for a new PDF or PNG, `snapshot` for a `page` image, `folder` for b
 
 ## Reading results
 
-`read` returns for each cell `value`, `formula`, `value_source` (`input`, `computed`, `cached`) and `calculation_state`. `cached` came from the file. `stale` waits for `recalculate` in manual mode. `unsupported` names the function or external book not calculated, the saved value stays. Check a function with `capabilities` and `function`.
+`read` returns for each cell `value`, `formula`, `value_source` (`input`, `computed`, `cached`) and `calculation_state`. `cached` came from the file. Formulas saved without a value are calculated on opening. `stale` waits for `recalculate` in manual mode, `circular` refers to itself. `unsupported` names the function or external book not calculated, the saved value stays. If the formulas are English and `language` is `ru`, pass `formula_language: "en"`. Check a function with `capabilities` and `function`.
 
 ## Example
 

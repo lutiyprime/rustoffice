@@ -1,6 +1,6 @@
 # Groups of slides, sections and masters
 
-Field lists come from `capabilities` with `kind` set to `slides`.
+Field lists come from `capabilities` with `kind` set to `slides` and the names of the operations in `ops`.
 
 ## Groups and sections
 

@@ -25,7 +25,7 @@ Use absolute paths. Report `access_denied` and never bypass it. Set `language` t
 4. `apply` the same edits with `expect`, `key` and a new `output` path. Never overwrite.
 5. `verify` against `source`. Report path, changes and warnings.
 
-Restart on `conflict`. For uncertain writes retry with the same `key` and check `repeated: true`. Query `capabilities` by `kind`.
+Restart on `conflict`. For uncertain writes retry with the same `key` and check `repeated: true`. Query `capabilities` with `kind` and `ops`.
 
 Use `export` for a new PDF or PNG, `snapshot` for a `page` image, `folder` for batches, `tabs` and `propose` for open documents.
 
@@ -34,7 +34,7 @@ Use `export` for a new PDF or PNG, `snapshot` for a `page` image, `folder` for b
 - Crop a picture with `{"op":"format","at":"s256/o222","layout":"image_crop","layout_value":"12 5 10 5"}`. Use original left/top/right/bottom percentages or `none`. For `replace_picture`, see reference.
 
 - Slide `s256` or `#2` by position, shape `s256/o3`, title `s256/title` or `#2/title`.
-- `set_text` replaces all text of a shape, each line becomes a paragraph. `format` changes its look. `replace_text` keeps the formatting.
+- `set_text` replaces all text of a shape, each line becomes a paragraph. `format` changes its look. `replace_text` keeps the formatting, `all: true` replaces every match.
 - `set_frame` uses points from the top left corner, `rotation` is in degrees clockwise. The slide size is in `counts.size` from `inspect`.
 - `add_slide` with `layout`, `duplicate`, `move_slide`, `delete`. `add_shape`, `add_table`, `add_image`, `add_media` for audio and video. Find addresses in `changes`.
 - Groups of slides (`transfer_slides`, `import_slides`), sections (`add_section`, `rename_section`, `move_section`, `delete_section`), custom shows (`add_custom_show`, `change_custom_show`, `delete_custom_show`, `set_show_options`) and masters (`add_layout`, `rename_layout`, `add_placeholder`): see [reference](references/operations.md). Edit `layout3` or `master1` for shared styles.

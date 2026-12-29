@@ -25,14 +25,14 @@ Use absolute paths. Report `access_denied` and never bypass it. Set `language` t
 4. `apply` the same edits with `expect`, `key` and a new `output` path. Never overwrite.
 5. `verify` against `source`. Report path, changes and warnings.
 
-Restart on `conflict`. For uncertain writes retry with the same `key` and check `repeated: true`. Query `capabilities` by `kind`.
+Restart on `conflict`. For uncertain writes retry with the same `key` and check `repeated: true`. Query `capabilities` with `kind` and `ops`.
 
 Use `export` for a new PDF or PNG, `snapshot` for a `page` image, `folder` for batches, `tabs` and `propose` for open documents.
 
 ## Addresses and operations
 
 - Paragraphs `p5`, `p5:p9` include cells (`cell` in `read`). Recheck addresses after `insert_after` or `delete`.
-- `replace_text` keeps the formatting around it, `set_text` replaces it all. Several matches need `occurrence`.
+- `replace_text` keeps the formatting around it, `set_text` replaces it all. Several matches need `occurrence` or `all: true`.
 - `add_table` inserts `values` after `at`. `delete` on `t1` renumbers later tables.
 - Use `align_table_cells` with `at` set to `t1` or `t1/r1c1`, optional opposite cell `to`, `horizontal` and `vertical`.
 - `set_header_rows` repeats the first `rows` of `t1` on each page. `set_table_borders`: see reference.

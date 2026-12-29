@@ -25,7 +25,7 @@ Use absolute paths. Report `access_denied` and never bypass it. Set `language` t
 4. `apply` the same edits with `expect`, `key` and a new `output` path. Never overwrite.
 5. `verify` against `source`. Report path, changes and warnings.
 
-Restart on `conflict`. For uncertain writes retry with the same `key` and check `repeated: true`. Query `capabilities` by `kind`.
+Restart on `conflict`. For uncertain writes retry with the same `key` and check `repeated: true`. Query `capabilities` with `kind` and `ops`.
 
 Use `export` for a new PDF or PNG, `snapshot` for a `page` image, `folder` for batches, `tabs` and `propose` for open documents.
 

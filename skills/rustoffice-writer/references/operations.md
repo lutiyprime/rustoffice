@@ -1,6 +1,6 @@
 # Layout of Word documents
 
-Details for `format`. Field lists come from `capabilities` with `kind` set to `writer`.
+Details for `format`. Field lists come from `capabilities` with `kind` set to `writer` and the names of the operations in `ops`.
 
 - Use points for `column_width` (one column), `image_width` or `image_height` (one picture). If `read` shows `image_wrap`, use that layout with inline, left or right.
 - `image_crop` takes percentages cut from the left, top, right and bottom as seen on the page, e.g. `10 0 10 0`, or `none`. The scale stays, so the frame shrinks. `image_rotation` takes 0, 90, 180 or 270 clockwise. `read` shows both when set. Camera rotation from EXIF is applied on insertion.
@@ -94,6 +94,8 @@ Details for `format`. Field lists come from `capabilities` with `kind` set to `w
 ## Spelling
 
 - `spelling` lists mistakes in Russian and English words with `at`, `word`, `occurrence`, `context` and `suggestions`. It changes nothing.
+- Replace every match with `"all": true` in `replace_text`. Together with `at` only that address changes. The answer has the total in `replaced`. Do not combine it with `occurrence`.
+- Without `before_mode` and `before` a paragraph inherits its spacing from the style. The same goes for `after`.
 - Fix a mistake with `replace_text` using the same `at` and `occurrence`. Names and terms are often correct: ask or pass them in `ignore` instead of changing them.
 - `insert_chart` puts a chart with an embedded workbook at the end of a paragraph: `{"op":"insert_chart","at":"p4","kind":"column","title":"Sales","data":[["","Plan","Actual"],["January",10,12.5],["February",20,18]]}`. The first row names the series, the first column names the categories, or holds X for `scatter` and `bubble` (then values and sizes go in pairs). `kind`: `column`, `bar`, `line`, `area`, `pie`, `scatter`, `bubble`, `radar`, `stock`. Set `width` and `height` in points together.
 - `set_chart` with the same `at` changes the only chart of the paragraph: looks, `series`, `width` and `height`, or the whole table with `data`. Omitted properties stay. `read` shows `chart`. With `read_only` its data is linked to another file and it cannot be changed. `format` with `layout: image_wrap` sets the text wrapping.

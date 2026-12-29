@@ -1,3 +1,25 @@
+## Unreleased
+
+### Data loss and crashes
+
+- Excel formulas saved without values are calculated on opening. Reading, CSV and PDF used to get empty cells. The source file is not changed.
+- A PDF with huge character numbers in a font no longer takes all the memory or crashes the MCP server.
+- Circular references are listed in warnings and stay visible after the workbook is opened again.
+- CLI and MCP refuse text with control characters instead of dropping them silently.
+- An empty file with an Office or PDF extension reports an error. It used to open as Markdown.
+
+### For agents
+
+- `capabilities` takes `ops` and returns schemas of the operations you need. The CLI has the `--ops` option.
+- `replace_text` with `all: true` replaces every occurrence and reports how many there were.
+- `formula_language` sets the language of formulas apart from the language of answers. A decimal comma inside an English function in Russian notation gives a warning.
+- Address examples in descriptions can be passed as they are. `kind` also takes `docx`, `xlsx`, `pptx` and `md`.
+- **Changed answer.** `before_mode` and `after_mode` are no longer returned when they are `inherit`.
+
+### Speed
+
+- Large Markdown files with tens of thousands of headings open in a fraction of a second.
+
 ## 0.1.2
 <!-- summary: Review toolbar, PDF image drops and corner resizing -->
 

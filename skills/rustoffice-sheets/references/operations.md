@@ -1,6 +1,6 @@
 # Sorting, filtering and sheets
 
-Field lists come from `capabilities` with `kind` set to `sheets`.
+Field lists come from `capabilities` with `kind` set to `sheets` and the names of the operations in `ops`.
 
 ## Rows
 

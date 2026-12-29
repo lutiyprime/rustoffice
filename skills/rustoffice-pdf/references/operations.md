@@ -1,6 +1,6 @@
 # Pages: order, rotation, merge and split
 
-Field lists come from `capabilities` with `kind` set to `pdf`. Pages are numbered from 1, `at` is `2` or `2:4`.
+Field lists come from `capabilities` with `kind` set to `pdf` and the names of the operations in `ops`. Pages are numbered from 1, `at` is `2` or `2:4`.
 
 - `{"op":"recognize","page":2,"languages":"auto"}` may run Tesseract twice per scan. Requires rus and eng. Check numbers and names in the preview.
 - When `set_text` corrects a recognized word, `changes` may carry `doubts`: changed digits, a word that was read with confidence or an unlike word. Compare it with the scan.
