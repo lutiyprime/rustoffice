@@ -299,7 +299,7 @@ rc4 = { version = "0.2.0", default-features = false }
 cfb = { version = "0.17.0", default-features = false }
 chardetng = { version = "1.0.0", default-features = false }
 zip = { version = "9.9.0", default-features = false, features = ["deflate-flate2"] }
-flate2 = { version = "1.1.11", default-features = false, features = ["rust_backend"] }
+flate2 = { version = "1.1.11", default-features = false, features = ["rust_backend", "zlib-rs"] }
 
 [workspace.lints.rust]
 unsafe_code = "deny"
