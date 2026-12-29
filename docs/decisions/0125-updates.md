@@ -36,4 +36,4 @@ openssl dgst -sha256 -sign "$RO_SIGNING_KEY" -out SHA256SUMS.sig SHA256SUMS
 openssl ec -in "$RO_SIGNING_KEY" -pubout | openssl dgst -sha256 -verify /dev/stdin -signature SHA256SUMS.sig SHA256SUMS
 ```
 
-RO_SOURCE указывает на корень исходников. Приложить к черновику выпуска четыре архива, установщик EXE, SHA256SUMS, SHA256SUMS.sig и THIRD-PARTY-NOTICES.txt. После сверки опубликовать выпуск и проверить его из приложения. Без действительной подписи автоматическое обновление недоступно.
+RO_SOURCE указывает на корень исходников. Приложить к черновику выпуска четыре архива, установщик EXE, SHA256SUMS, SHA256SUMS.sig и THIRD-PARTY-NOTICES.txt. После сверки опубликовать выпуск и проверить его из приложения. Без действительной подписи автоматическое обновление недоступно. До и после публикации запустите `sh tools/ci/check-release.sh <версия>`: сценарий назовет недостающие файлы.
