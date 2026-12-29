@@ -59,3 +59,27 @@ fn cid_width_ranges_are_not_expanded() {
     opens_quickly("W", cid("/W[0 4294967295 500]"));
     opens_quickly("W2", cid("/W2[0 4294967295 500 0 0]"));
 }
+
+#[test]
+fn first_character_beyond_one_byte_is_ignored() {
+    let numbers = [
+        ("4294967295", "4294967295"),
+        ("4294967294", "4294967295"),
+        ("50000000", "50000001"),
+        ("0", "4294967295"),
+        ("300", "200"),
+    ];
+    for subtype in ["TrueType", "Type1"] {
+        for (first, last) in numbers {
+            let font = format!(
+                "<</Type/Font/Subtype/{subtype}/BaseFont/A/FirstChar {first}/LastChar {last}\
+                 /Widths[500 500]/FontDescriptor 6 0 R>>"
+            );
+            let bytes = page("(Ab)", &[font, LOOK.to_owned()]);
+            opens_quickly(&format!("{subtype} {first}"), bytes);
+        }
+    }
+    let font = "<</Type/Font/Subtype/Type3/FontBBox[0 0 1 1]/FontMatrix[1 0 0 1 0 0]/CharProcs<<>>\
+        /Encoding<</Differences[65/a]>>/FirstChar 4294967295/LastChar 4294967295/Widths[1]>>";
+    opens_quickly("Type3", page("(Ab)", &[font.to_owned()]));
+}

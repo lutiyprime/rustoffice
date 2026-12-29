@@ -1,5 +1,6 @@
 [workspace]
 resolver = "3"
+exclude = ["vendor"]
 members = [
     "apps/cli",
     "apps/desktop",
@@ -308,6 +309,10 @@ unused_must_use = "deny"
 dbg_macro = "deny"
 todo = "deny"
 unimplemented = "deny"
+
+# Копия с одной правкой. Когда ее убрать, сказано в vendor/hayro-font/RUSTOFFICE.md.
+[patch.crates-io]
+hayro-font = { path = "vendor/hayro-font" }
 
 [profile.release]
 lto = "thin"
